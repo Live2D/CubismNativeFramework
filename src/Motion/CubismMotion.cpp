@@ -193,13 +193,32 @@ csmFloat32 CorrectEndPoint(
     const csmInt32 beginIndex,
     const csmInt32 endIndex,
     const csmFloat32 time,
-    const csmFloat32 endTime
+    const csmFloat32 endTime,
+    const csmBool isRepeat = false,
+    const csmFloat32 repeatRange = 0.0f
     )
 {
     CubismMotionPoint motionPoint[2];
     motionPoint[0] = motionData->Points[endIndex];
     motionPoint[1] = motionData->Points[beginIndex];
     motionPoint[1].Time = endTime;
+
+    if (isRepeat && repeatRange > 0.0f)
+    {
+        csmFloat32 delta = CubismMath::ModF(motionPoint[1].Value - motionPoint[0].Value, repeatRange);
+        if (!isnan(delta))
+        {
+            if (delta > repeatRange * 0.5f)
+            {
+                delta -= repeatRange;
+            }
+            else if (delta < -repeatRange * 0.5f)
+            {
+                delta += repeatRange;
+            }
+            motionPoint[1].Value = motionPoint[0].Value + delta;
+        }
+    }
 
     switch (motionData->Segments[segmentIndex].SegmentType)
     {
@@ -214,7 +233,15 @@ csmFloat32 CorrectEndPoint(
     }
 }
 
-csmFloat32 EvaluateCurve(const CubismMotionData* motionData, const csmInt32 index, csmFloat32 time, const csmBool isCorrection, const csmFloat32 endTime)
+csmFloat32 EvaluateCurve(
+    const CubismMotionData* motionData,
+    const csmInt32 index,
+    csmFloat32 time,
+    const csmBool isCorrection,
+    const csmFloat32 endTime,
+    const csmBool isRepeat = false,
+    const csmFloat32 repeatRange = 0.0f
+    )
 {
     // Find segment to evaluate.
     const CubismMotionCurve& curve = motionData->Curves[index];
@@ -251,7 +278,9 @@ csmFloat32 EvaluateCurve(const CubismMotionData* motionData, const csmInt32 inde
                 motionData->Segments[curve.BaseSegmentIndex].BasePointIndex,
                 pointPosition,
                 time,
-                endTime
+                endTime,
+                isRepeat,
+                repeatRange
                 );
         }
 
@@ -436,9 +465,14 @@ void CubismMotion::DoUpdateParameters(CubismModel* model, csmFloat32 userTimeSec
         }
 
         const csmFloat32 sourceValue = model->GetParameterValue(parameterIndex);
+        const csmBool isRepeat = model->IsRepeat(parameterIndex);
+        const csmFloat32 repeatRange = isRepeat
+            ? (model->GetParameterMaximumValue(parameterIndex) -
+               model->GetParameterMinimumValue(parameterIndex))
+            : 0.0f;
 
         // Evaluate curve and apply value.
-        value = EvaluateCurve(_motionData, c, time, isCorrection, duration);
+        value = EvaluateCurve(_motionData, c, time, isCorrection, duration, isRepeat, repeatRange);
 
         if (eyeBlinkValue != FLT_MAX)
         {
@@ -467,7 +501,7 @@ void CubismMotion::DoUpdateParameters(CubismModel* model, csmFloat32 userTimeSec
         }
 
         // 互換性のためリピートのみ処理する
-        if (model->IsRepeat(parameterIndex))
+        if (isRepeat)
         {
             value = model->GetParameterRepeatValue(parameterIndex, value);
         }
