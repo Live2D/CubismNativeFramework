@@ -268,6 +268,11 @@ void CubismClippingManager_D3D11::SetupClippingContext(ID3D11Device* device, ID3
     {
         // --- 実際に１つのマスクを描く ---
         CubismClippingContext_D3D11* clipContext = _clippingContextListForMask[clipIndex];
+        // 有効でないならスキップ
+        if (!clipContext->_isUsing)
+        {
+            continue;
+        }
         csmRectF* allClippedDrawRect = clipContext->_allClippedDrawRect; //このマスクを使う、全ての描画オブジェクトの論理座標上の囲み矩形
         csmRectF* layoutBoundsOnTex01 = clipContext->_layoutBounds; //この中にマスクを収める
         const csmFloat32 MARGIN = 0.05f;
@@ -358,8 +363,6 @@ void CubismClippingManager_D3D11::SetupClippingContext(ID3D11Device* device, ID3
 CubismClippingContext_D3D11::CubismClippingContext_D3D11(CubismClippingManager<CubismClippingContext_D3D11, CubismRenderTarget_D3D11>* manager, CubismModel& model, const csmInt32* clippingDrawableIndices, csmInt32 clipCount)
     : CubismClippingContext(clippingDrawableIndices, clipCount)
 {
-    _isUsing = false;
-
     _owner = manager;
 }
 
@@ -1144,6 +1147,12 @@ void CubismRenderer_D3D11::DrawDrawable(csmInt32 drawableIndex)
         }
     }
 
+    // マスクが使用されていない場合はクリッピングコンテキストをセットしない
+    if (clipContext != NULL && !clipContext->_isUsing)
+    {
+        clipContext = NULL;
+    }
+
     // クリッピングマスクをセットする
     SetClippingContextBufferForDrawable(clipContext);
 
@@ -1284,6 +1293,12 @@ void CubismRenderer_D3D11::DrawOffscreen(CubismOffscreenRenderTarget_D3D11* offs
                 PreDraw(); // バッファをクリアする
             }
         }
+    }
+
+    // マスクが使用されていない場合はクリッピングコンテキストをセットしない
+    if (clipContext != NULL && !clipContext->_isUsing)
+    {
+        clipContext = NULL;
     }
 
     // クリッピングマスクをセットする

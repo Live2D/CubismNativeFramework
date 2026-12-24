@@ -35,6 +35,20 @@ public:
     CubismShader_Metal();
 
     /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   s   ->  CubismShader_Metalのインスタンス
+     */
+    CubismShader_Metal(const CubismShader_Metal& s) = delete;
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   s   ->  CubismShader_Metalのインスタンス
+     */
+    CubismShader_Metal(CubismShader_Metal&& s) noexcept;
+
+    /**
      * @brief   デストラクタ
      */
     virtual ~CubismShader_Metal();
@@ -93,10 +107,8 @@ public:
      * @param[in]   texture               ->  テクスチャ
      * @param[in]   drawCommandBuffer     ->  コマンドバッファ
      * @param[in]   renderEncoder         ->  MTLRenderCommandEncoder
-     * @param[in]   renderer              ->  レンダラのインスタンス
      */
-    void CopyTexture(id<MTLTexture> texture, CubismCommandBuffer_Metal::DrawCommandBuffer* drawCommandBuffer, id <MTLRenderCommandEncoder> renderEncoder
-                                , CubismRenderer_Metal* renderer);
+    void CopyTexture(id<MTLTexture> texture, CubismCommandBuffer_Metal::DrawCommandBuffer* drawCommandBuffer, id <MTLRenderCommandEncoder> renderEncoder);
 
     /**
      * @brief   シェーダがまだ未設定ならロードする
@@ -106,13 +118,30 @@ public:
     void SetupShader(id<MTLDevice> device);
 
     /**
-     * @brief   サンプラーを設定する。
+     * @brief   異方性フィルタリングの値を設定する。値が変わっていれば、アートメッシュ用のサンプラーを作成しなおす。
      *
      * @param[in]   device  ->  デバイスのインスタンス
      * @param[in]   anisotropy ->  異方性フィルタリング
-     * @param[in]   useDrawable -> 画像の読み込みとしてDrawableを使用するか
      */
-    void SetSampler(id<MTLDevice> device, csmFloat32 anisotropy, csmBool useDrawable);
+    void SetAnisotropy(id<MTLDevice> device, csmFloat32 anisotropy);
+
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   s   ->  CubismShader_Metalのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismShader_Metal& operator=(const CubismShader_Metal& s) = delete;
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   s   ->  CubismShader_Metalのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismShader_Metal& operator=(CubismShader_Metal&& s) noexcept;
 
 private:
     struct ShaderProgram
@@ -131,16 +160,12 @@ private:
             : ShaderProgram(nil)
             , RenderPipelineState(nil)
             , DepthStencilState(nil)
-            , MainSamplerState(nil)
-            , SubSamplerState(nil)
         {
         }
 
         ShaderProgram *ShaderProgram; ///< シェーダプログラムのアドレス
         id<MTLRenderPipelineState> RenderPipelineState;
         id<MTLDepthStencilState> DepthStencilState;
-        id<MTLSamplerState> MainSamplerState;
-        id<MTLSamplerState> SubSamplerState;
     };
 
     enum ShaderNames
@@ -326,20 +351,27 @@ private:
      * @brief   アートメッシュ以外用のサンプラーを作成する。
      *
      * @param[in]   device   ->  デバイスのインスタンス
-     * @param[in]   anisotropy ->  異方性フィルタリング
      *
      * @return  サンプラーを返す
      */
-    id<MTLSamplerState> MakeOtherSamplerState(id<MTLDevice> device, csmFloat32 anisotropy);
+    id<MTLSamplerState> MakeOtherSamplerState(id<MTLDevice> device);
+
+    /**
+     * @brief   マスクテクスチャ用のサンプラーを作成する。
+     *
+     * @param[in]   device   ->  デバイスのインスタンス
+     *
+     * @return  サンプラーを返す
+     */
+    id<MTLSamplerState> MakeMaskSamplerState(id<MTLDevice> device);
 
     /**
      * @brief   サンプラーを初期設定する。
      *
      * @param[in]   device  ->  デバイスのインスタンス
      * @param[in]   anisotropy ->  異方性フィルタリング
-     * @param[in]   useDrawable -> 画像の読み込みとしてDrawableを使用するか
      */
-    void InitializeSampler(id<MTLDevice> device, csmFloat32 anisotropy, const csmBool useDrawable);
+    void InitializeSampler(id<MTLDevice> device, csmFloat32 anisotropy);
 
     /**
      * @brief   サンプラーを開放する。
@@ -348,6 +380,9 @@ private:
 
     csmVector<CubismShaderSet*> _shaderSets;   ///< ロードしたシェーダプログラムを保持する変数
     csmFloat32 _anisotropy;
+    id<MTLSamplerState> _drawableSamplerState; ///< アートメッシュ用のサンプラー
+    id<MTLSamplerState> _otherSamplerState; ///< アートメッシュ以外用のサンプラー
+    id<MTLSamplerState> _maskSamplerState; ///< マスクテクスチャ用のサンプラー
 
 };
 

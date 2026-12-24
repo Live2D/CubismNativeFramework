@@ -84,6 +84,24 @@ public:
     static void Print(CubismFramework::Option::LogLevel logLevel, const csmChar* format, ...);
 
     /**
+     * @brief   indexの範囲外アクセス時にエラーログを出力する。
+     *
+     * @param[in]   funcName    呼び出し元の関数名
+     * @param[in]   index       指定されたindex
+     * @param[in]   range       有効な最大index
+     */
+    static void CheckIndexOutOfRangeError(const csmChar* const funcName, const csmInt32 index, const csmInt32 range);
+
+    /**
+     * @brief   indexの範囲外アクセス時にエラーログを出力する。（csmUint32版）
+     *
+     * @param[in]   funcName    呼び出し元の関数名
+     * @param[in]   index       指定されたindex
+     * @param[in]   range       有効な最大index
+     */
+    static void CheckIndexOutOfRangeError(const csmChar* const funcName, const csmUint32 index, const csmInt32 range);
+
+    /**
      *@brief    データから指定した長さだけダンプ出力する。<br>
      *           CubismFramework::Initialize()時にオプションで設定されたログ出力レベルを下回る場合はログに出さない。
      *

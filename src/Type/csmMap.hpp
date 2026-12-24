@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <cstring>
+#include <utility>
 #include "CubismFramework.hpp"
 #include "csmString.hpp"
 #include "Utils/CubismDebug.hpp"
@@ -53,9 +55,63 @@ public:
                                                  , Second(value) {}
 
     /**
+     * @brief   コピーコンストラクタ
+     *
+     * @param[in]   p   ->  csmPair<_KeyT, _ValT>のインスタンス
+     */
+    csmPair(const csmPair& p)
+        : First(p.First)
+        , Second(p.Second)
+    {
+    }
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   p   ->  csmPair<_KeyT, _ValT>のインスタンス
+     */
+    csmPair(csmPair&& p) noexcept
+        : First(std::move(p.First))
+        , Second(std::move(p.Second))
+    {
+    }
+
+    /**
      * @brief   デストラクタ
      */
     virtual ~csmPair() {}
+
+    /**
+     * @brief   コピー代入演算子
+     *
+     * @param[in]   p   ->  csmPair<_KeyT, _ValT>のインスタンス
+     */
+    csmPair& operator=(const csmPair& p)
+    {
+        if (this != &p)
+        {
+            First = p.First;
+            Second = p.Second;
+        }
+
+        return *this;
+    }
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   p   ->  csmPair<_KeyT, _ValT>のインスタンス
+     */
+    csmPair& operator=(csmPair&& p) noexcept
+    {
+        if (this != &p)
+        {
+            First = std::move(p.First);
+            Second = std::move(p.Second);
+        }
+
+        return *this;
+    }
 
     _KeyT First;    ///< Keyとして用いる変数
     _ValT Second;   ///< Valueとして用いる変数
@@ -83,11 +139,18 @@ public:
     csmMap(csmInt32 size);
 
     /**
-     * @brief   引数付きコンストラクタ
+     * @brief   コピーコンストラクタ
      *
-     * @param[in]   m   ->  文字列
+     * @param[in]   m   ->  csmMap<_KeyT, _ValT>のインスタンス
      */
     csmMap(const csmMap& m);
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   m   ->  csmMap<_KeyT, _ValT>のインスタンス
+     */
+    csmMap(csmMap&& m) noexcept;
 
     /**
      * @brief   デストラクタ
@@ -123,16 +186,40 @@ public:
     }
 
     /**
-     * @brief   コピーコンストラクタ
+     * @brief   コピー代入
      *
-     * @param[in]   c   ->  csmMap<_KeyT, _ValT>のインスタンス
+     * @param[in]   m   ->  csmMap<_KeyT, _ValT>のインスタンス
      */
-    csmMap<_KeyT, _ValT>& operator=(const csmMap<_KeyT, _ValT>& c)
+    csmMap<_KeyT, _ValT>& operator=(const csmMap<_KeyT, _ValT>& m)
     {
-        if (this != &c)
+        if (this != &m)
         {
             Clear();
-            Copy(c);
+            Copy(m);
+        }
+
+        return *this;
+    }
+
+    /**
+     * @brief   ムーブ代入
+     *
+     * @param[in]   m   ->  csmMap<_KeyT, _ValT>のインスタンス
+     */
+    csmMap<_KeyT, _ValT>& operator=(csmMap<_KeyT, _ValT>&& m) noexcept
+    {
+        if (this != &m)
+        {
+            Clear();
+
+            _keyValues = m._keyValues;
+            m._keyValues = nullptr;
+            _dummyValuePtr = m._dummyValuePtr;
+            m._dummyValuePtr = nullptr;
+            _size = m._size;
+            m._size = 0;
+            _capacity = m._capacity;
+            m._capacity = 0;
         }
 
         return *this;
@@ -485,15 +572,7 @@ public:
             return ite; // 削除範囲外
         }
 
-        // 削除する位置を開放する
-        _keyValues[index].~csmPair<_KeyT, _ValT>();
-
-        // 削除(メモリをシフトする)、最後の一つを削除する場合はmove不要
-        if (index < _size - 1)
-        {
-            memmove(&(_keyValues[index]), &(_keyValues[index + 1]), sizeof(csmPair<_KeyT, _ValT>) * (_size - index - 1));
-        }
-        --_size;
+        Erase(_keyValues[index].First);
 
         iterator ite2(this, index); // 終了
         return ite2;
@@ -513,15 +592,7 @@ public:
             return ite; // 削除範囲外
         }
 
-        // 削除する位置を開放する
-        _keyValues[index].~csmPair<_KeyT, _ValT>();
-
-        // 削除(メモリをシフトする)、最後の一つを削除する場合はmove不要
-        if (index < _size - 1)
-        {
-            memmove(&(_keyValues[index]), &(_keyValues[index + 1]), sizeof(csmPair<_KeyT, _ValT>) * (_size - index - 1));
-        }
-        --_size;
+        Erase(_keyValues[index].First);
 
         const_iterator ite2(this, index); // 終了
         return ite2;
@@ -545,14 +616,12 @@ public:
             return false;
         }
 
-        // 削除する位置を開放する
-        _keyValues[index].~csmPair<_KeyT, _ValT>();
-
-        // 削除(メモリをシフトする)、最後の一つを削除する場合はmove不要
-        if (index < _size - 1)
+        // 削除位置を詰める処理
+        for (csmInt32 i = index; i < _size - 1; ++i)
         {
-            memmove(&(_keyValues[index]), &(_keyValues[index + 1]), sizeof(csmPair<_KeyT, _ValT>) * (_size - index - 1));
+            _keyValues[i] = std::move(_keyValues[i + 1]);
         }
+        _keyValues[_size - 1].~csmPair<_KeyT, _ValT>();
         --_size;
 
         return true;
@@ -650,13 +719,14 @@ csmMap<_KeyT, _ValT>::csmMap(csmInt32 size)
     }
     else
     {
-        _keyValues = static_cast<csmPair<_KeyT, _ValT> *>(CSM_MALLOC(size * sizeof(csmPair<_KeyT, _ValT>)));
+        void* const buffer = CSM_MALLOC(size * sizeof(csmPair<_KeyT, _ValT>));
 
-        CSM_ASSERT(_keyValues != NULL);
+        CSM_ASSERT(buffer != NULL);
 
         // ここだけ calloc により、確保したバイトを0で埋める
-        memset(_keyValues, 0, size * sizeof(csmPair<_KeyT, _ValT>));
+        std::memset(buffer, 0, size * sizeof(csmPair<_KeyT, _ValT>));
 
+        _keyValues = static_cast<csmPair<_KeyT, _ValT>*>(buffer);
         _capacity = size;
         _size = 0;
     }
@@ -667,6 +737,19 @@ csmMap<_KeyT, _ValT>::csmMap(const csmMap& m)
     : _dummyValuePtr(NULL)
 {
     Copy(m);
+}
+
+template<class _KeyT, class _ValT>
+csmMap<_KeyT, _ValT>::csmMap(csmMap&& m) noexcept
+    : _keyValues(m._keyValues)
+    , _dummyValuePtr(m._dummyValuePtr)
+    , _size(m._size)
+    , _capacity(m._capacity)
+{
+    m._keyValues = nullptr;
+    m._dummyValuePtr = nullptr;
+    m._size = 0;
+    m._capacity = 0;
 }
 
 template<class _KeyT, class _ValT>
@@ -705,8 +788,12 @@ void csmMap<_KeyT, _ValT>::PrepareCapacity(csmInt32 newSize, csmBool fitToSize)
 
             CSM_ASSERT(tmp != NULL);
 
-            // 通常のMALLOCになったためコピーする
-            memcpy(static_cast<void*>(tmp), static_cast<void*>(_keyValues), sizeof(csmPair<_KeyT, _ValT>) * _capacity);
+            // 既存の要素を新しい領域へ移動して、元の要素を破棄する
+            for (csmInt32 i = 0; i < _size; ++i)
+            {
+                CSM_PLACEMENT_NEW(&tmp[i]) csmPair<_KeyT, _ValT>(std::move(_keyValues[i]));
+                _keyValues[i].~csmPair<_KeyT, _ValT>();
+            }
             CSM_FREE(_keyValues);
 
             _keyValues = tmp; // そのまま
@@ -722,6 +809,7 @@ void csmMap<_KeyT, _ValT>::Clear()
     if (_dummyValuePtr != NULL)
     {
         CSM_DELETE(_dummyValuePtr);
+        _dummyValuePtr = NULL;
     }
 
     for (csmInt32 i = 0; i < _size; ++i)
@@ -730,7 +818,6 @@ void csmMap<_KeyT, _ValT>::Clear()
     }
 
     CSM_FREE(_keyValues);
-
     _keyValues = NULL;
 
     _size = 0;

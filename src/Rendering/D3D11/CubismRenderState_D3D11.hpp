@@ -70,6 +70,7 @@ public:
     {
         Sampler_Origin,     ///< 元々の設定
         Sampler_Drawable,   ///< アートメッシュ用の使用ステート
+        Sampler_Mask,       ///< マスクテクスチャ用の使用ステート
         Sampler_Other,      ///< アートメッシュ以外用の使用ステート
         Sampler_Anisotropy, ///< 異方性フィルタリング使用
         Sampler_Max,

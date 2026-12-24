@@ -6,6 +6,7 @@
  */
 
 #include "CubismShader_D3D11.hpp"
+#include <utility>
 #include "CubismRenderer_D3D11.hpp"
 #include <d3dcompiler.h>
 
@@ -22,7 +23,7 @@ void CubismShader_D3D11::ReleaseShaderProgram()
     }
 
     // 器はそのまま
-    for (csmInt32 i = 0; i < ShaderNames_Max; i++)
+    for (csmUint32 i = 0; i < _shaderSets.GetSize(); i++)
     {
         if(_shaderSets[i].VertexShader)
         {
@@ -51,6 +52,13 @@ CubismShader_D3D11::CubismShader_D3D11()
     {
         _shaderSets.PushBack(CubismShaderSet());
     }
+}
+
+CubismShader_D3D11::CubismShader_D3D11(CubismShader_D3D11&& s) noexcept
+    : _shaderSets(std::move(s._shaderSets))
+    , _vertexFormat(s._vertexFormat)
+{
+    s._vertexFormat = nullptr;
 }
 
 CubismShader_D3D11::~CubismShader_D3D11()
@@ -393,6 +401,22 @@ void CubismShader_D3D11::BindShader(ID3D11DeviceContext* context)
     }
 
     context->IASetInputLayout(_vertexFormat);
+}
+
+CubismShader_D3D11& CubismShader_D3D11::operator=(CubismShader_D3D11&& s) noexcept
+{
+    if (this != &s)
+    {
+        // 現在のシェーダを解放してから処理する
+        ReleaseShaderProgram();
+
+        _shaderSets = std::move(s._shaderSets);
+        _vertexFormat = s._vertexFormat;
+
+        s._vertexFormat = nullptr;
+    }
+
+    return *this;
 }
 
 }}}}

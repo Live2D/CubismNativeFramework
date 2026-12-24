@@ -104,6 +104,11 @@ void CubismClippingManager_OpenGLES2::SetupClippingContext(CubismModel& model, C
     {
         // --- 実際に１つのマスクを描く ---
         CubismClippingContext_OpenGLES2* clipContext = _clippingContextListForMask[clipIndex];
+        // 有効でないならスキップ
+        if (!clipContext->_isUsing)
+        {
+            continue;
+        }
         csmRectF* allClippedDrawRect = clipContext->_allClippedDrawRect; //このマスクを使う、全ての描画オブジェクトの論理座標上の囲み矩形
         csmRectF* layoutBoundsOnTex01 = clipContext->_layoutBounds; //この中にマスクを収める
         const csmFloat32 MARGIN = 0.05f;
@@ -592,7 +597,7 @@ void CubismRenderer_OpenGLES2::Initialize(CubismModel* model, csmInt32 maskBuffe
         for (csmInt32 i = 0; i < maskBufferCount; ++i)
         {
             CubismRenderTarget_OpenGLES2 masks;
-            masks.CreateRenderTarget(_drawableClippingManager->GetClippingMaskBufferSize().X, _drawableClippingManager->GetClippingMaskBufferSize().Y);
+            masks.CreateRenderTarget(_drawableClippingManager->GetClippingMaskBufferSize().X, _drawableClippingManager->GetClippingMaskBufferSize().Y, 0, GL_LINEAR);
             _drawableMasks.PushBack(masks);
         }
     }
@@ -610,7 +615,7 @@ void CubismRenderer_OpenGLES2::Initialize(CubismModel* model, csmInt32 maskBuffe
         for (csmInt32 i = 0; i < maskBufferCount; ++i)
         {
             CubismRenderTarget_OpenGLES2 offscreenMask;
-            offscreenMask.CreateRenderTarget(_offscreenClippingManager->GetClippingMaskBufferSize().X, _offscreenClippingManager->GetClippingMaskBufferSize().Y);
+            offscreenMask.CreateRenderTarget(_offscreenClippingManager->GetClippingMaskBufferSize().X, _offscreenClippingManager->GetClippingMaskBufferSize().Y, 0, GL_LINEAR);
             _offscreenMasks.PushBack(offscreenMask);
         }
     }
@@ -738,7 +743,7 @@ void CubismRenderer_OpenGLES2::DoDrawModel()
                 _drawableMasks[i].GetBufferHeight() != static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().Y))
             {
                 _drawableMasks[i].CreateRenderTarget(
-                    static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().X), static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().Y));
+                    static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().X), static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().Y), 0, GL_LINEAR);
             }
         }
 
@@ -763,7 +768,7 @@ void CubismRenderer_OpenGLES2::DoDrawModel()
                 _offscreenMasks[i].GetBufferHeight() != static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().Y))
             {
                 _offscreenMasks[i].CreateRenderTarget(
-                    static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().X), static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().Y));
+                    static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().X), static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().Y), 0, GL_LINEAR);
             }
         }
 
@@ -866,27 +871,24 @@ void CubismRenderer_OpenGLES2::DrawDrawable(csmInt32 drawableIndex)
         (*_drawableClippingManager->GetClippingContextListForDraw())[drawableIndex] :
         NULL;
 
-    if (clipContext != NULL && IsUsingHighPrecisionMask()) // マスクを書く必要がある
+    if (clipContext != NULL && IsUsingHighPrecisionMask() && clipContext->_isUsing) // マスクを書く必要がある
     {
         GLint preHighPrecisionMaskViewport[4];
         glGetIntegerv(GL_VIEWPORT, preHighPrecisionMaskViewport);
 
-        if (clipContext->_isUsing) // 書くことになっていた
-        {
-            // 生成したRenderTargetと同じサイズでビューポートを設定
-            glViewport(0, 0, _drawableClippingManager->GetClippingMaskBufferSize().X, _drawableClippingManager->GetClippingMaskBufferSize().Y);
+        // 生成したRenderTargetと同じサイズでビューポートを設定
+        glViewport(0, 0, _drawableClippingManager->GetClippingMaskBufferSize().X, _drawableClippingManager->GetClippingMaskBufferSize().Y);
 
-            PreDraw(); // バッファをクリアする
+        PreDraw(); // バッファをクリアする
 
-            // ---------- マスク描画処理 ----------
-            // マスク用RenderTextureをactiveにセット
-            GetDrawableMaskBuffer(clipContext->_bufferIndex)->BeginDraw(_currentFBO);
+        // ---------- マスク描画処理 ----------
+        // マスク用RenderTextureをactiveにセット
+        GetDrawableMaskBuffer(clipContext->_bufferIndex)->BeginDraw(_currentFBO);
 
-            // マスクをクリアする
-            // 1が無効（描かれない）領域、0が有効（描かれる）領域。（シェーダで Cd*Csで0に近い値をかけてマスクを作る。1をかけると何も起こらない）
-            glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
-            glClear(GL_COLOR_BUFFER_BIT);
-        }
+        // マスクをクリアする
+        // 1が無効（描かれない）領域、0が有効（描かれる）領域。（シェーダで Cd*Csで0に近い値をかけてマスクを作る。1をかけると何も起こらない）
+        glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
 
         {
             const csmInt32 clipDrawCount = clipContext->_clippingIdCount;
@@ -919,6 +921,12 @@ void CubismRenderer_OpenGLES2::DrawDrawable(csmInt32 drawableIndex)
 
             PreDraw(); // バッファをクリアする
         }
+    }
+
+    // マスクが使用されていない場合はクリッピングコンテキストをセットしない
+    if (clipContext != NULL && !clipContext->_isUsing)
+    {
+        clipContext = NULL;
     }
 
     // クリッピングマスクをセットする
@@ -1048,27 +1056,24 @@ void CubismRenderer_OpenGLES2::DrawOffscreen(CubismOffscreenRenderTarget_OpenGLE
         (*_offscreenClippingManager->GetClippingContextListForOffscreen())[offscreenIndex] :
         NULL;
 
-    if (clipContext != NULL && IsUsingHighPrecisionMask()) // マスクを書く必要がある
+    if (clipContext != NULL && IsUsingHighPrecisionMask() && clipContext->_isUsing) // マスクを書く必要がある
     {
         GLint preHighPrecisionMaskViewport[4];
         glGetIntegerv(GL_VIEWPORT, preHighPrecisionMaskViewport);
 
-        if (clipContext->_isUsing) // 書くことになっていた
-        {
-            // 生成したRenderTargetと同じサイズでビューポートを設定
-            glViewport(0, 0, _offscreenClippingManager->GetClippingMaskBufferSize().X, _offscreenClippingManager->GetClippingMaskBufferSize().Y);
+        // 生成したRenderTargetと同じサイズでビューポートを設定
+        glViewport(0, 0, _offscreenClippingManager->GetClippingMaskBufferSize().X, _offscreenClippingManager->GetClippingMaskBufferSize().Y);
 
-            PreDraw(); // バッファをクリアする
+        PreDraw(); // バッファをクリアする
 
-            // ---------- マスク描画処理 ----------
-            // マスク用RenderTextureをactiveにセット
-            GetOffscreenMaskBuffer(clipContext->_bufferIndex)->BeginDraw(_currentFBO);
+        // ---------- マスク描画処理 ----------
+        // マスク用RenderTextureをactiveにセット
+        GetOffscreenMaskBuffer(clipContext->_bufferIndex)->BeginDraw(_currentFBO);
 
-            // マスクをクリアする
-            // 1が無効（描かれない）領域、0が有効（描かれる）領域。（シェーダで Cd*Csで0に近い値をかけてマスクを作る。1をかけると何も起こらない）
-            glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
-            glClear(GL_COLOR_BUFFER_BIT);
-        }
+        // マスクをクリアする
+        // 1が無効（描かれない）領域、0が有効（描かれる）領域。（シェーダで Cd*Csで0に近い値をかけてマスクを作る。1をかけると何も起こらない）
+        glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
 
         {
             const csmInt32 clipDrawCount = clipContext->_clippingIdCount;
@@ -1101,6 +1106,12 @@ void CubismRenderer_OpenGLES2::DrawOffscreen(CubismOffscreenRenderTarget_OpenGLE
 
             PreDraw(); // バッファをクリアする
         }
+    }
+
+    // マスクが使用されていない場合はクリッピングコンテキストをセットしない
+    if (clipContext != NULL && !clipContext->_isUsing)
+    {
+        clipContext = NULL;
     }
 
     // クリッピングマスクをセットする

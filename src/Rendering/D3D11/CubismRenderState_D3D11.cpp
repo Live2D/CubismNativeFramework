@@ -213,6 +213,12 @@ void CubismRenderState_D3D11::Create(ID3D11Device* device)
     device->CreateSamplerState(&samplerDesc, &sampler);
     _samplerState.PushBack(sampler);
 
+    // mask
+    samplerDesc.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+    samplerDesc.MaxAnisotropy = 0;
+    device->CreateSamplerState(&samplerDesc, &sampler);
+    _samplerState.PushBack(sampler);
+
     // other
     samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
     device->CreateSamplerState(&samplerDesc, &sampler);
@@ -277,7 +283,7 @@ void CubismRenderState_D3D11::Restore(ID3D11DeviceContext* renderContext)
         }
         if (_pushed[i]._valid[State_Sampler] && !isSet[State_Sampler])
         {
-            SetSampler(renderContext, current._sampler, true);
+            SetSampler(renderContext, current._sampler, current._anisotropy, NULL, true);
             isSet[State_Sampler] = true;
         }
     }
@@ -335,7 +341,7 @@ void CubismRenderState_D3D11::SetCullMode(ID3D11DeviceContext* renderContext, Cu
 
 void CubismRenderState_D3D11::SetViewport(ID3D11DeviceContext* renderContext, FLOAT left, FLOAT top, FLOAT width, FLOAT height, FLOAT zMin, FLOAT zMax, csmBool force)
 {
-    if (!_stored._valid[State_Blend] || force ||
+    if (!_stored._valid[State_Viewport] || force ||
         _stored._viewportX != left || _stored._viewportY != top || _stored._viewportWidth != width || _stored._viewportHeight != height ||
         _stored._viewportMinZ != zMin || _stored._viewportMaxZ != zMax)
     {
@@ -386,7 +392,7 @@ void CubismRenderState_D3D11::SetSampler(ID3D11DeviceContext* renderContext, Sam
         return;
     }
 
-    if (!_stored._valid[State_ZEnable] || force ||
+    if (!_stored._valid[State_Sampler] || force ||
         _stored._sampler != sample || _stored._anisotropy != anisotropy)
     {
         if (anisotropy > 0.0f && sample == Sampler_Anisotropy && device != NULL)
@@ -413,7 +419,7 @@ void CubismRenderState_D3D11::SetSampler(ID3D11DeviceContext* renderContext, Sam
         renderContext->PSSetSamplers(0, 1, &_samplerState[sample]);
     }
 
-    renderContext->PSSetSamplers(1, 1, &_samplerState[Sampler_Other]);
+    renderContext->PSSetSamplers(1, 1, &_samplerState[Sampler_Mask]);
     renderContext->PSSetSamplers(2, 1, &_samplerState[Sampler_Other]);
 
     _stored._sampler = sample;
@@ -455,7 +461,7 @@ void CubismRenderState_D3D11::SaveCurrentNativeState(ID3D11Device* device, ID3D1
     ID3D11SamplerState* originSampler;
     renderContext->PSGetSamplers(0, 1, &originSampler);
     _samplerState[Sampler_Origin] = originSampler; // と入れた上で
-    SetSampler(renderContext, Sampler_Origin, true); // コールする
+    SetSampler(renderContext, Sampler_Origin, 0.0f, NULL, true); // コールする
 
     // ViewPortはオブジェクトではない
     UINT numViewport = 1; // 取得は一つでOK

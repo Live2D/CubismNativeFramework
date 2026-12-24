@@ -37,6 +37,16 @@ void CubismDebug::Print(CubismFramework::Option::LogLevel logLevel, const csmCha
     logPrint(buffer);
 }
 
+void CubismDebug::CheckIndexOutOfRangeError(const csmChar* const funcName, const csmInt32 index, const csmInt32 range)
+{
+    CubismLogError("%s() : index is out of range. index = %d, valid range = [0, %d].", funcName, index, range);
+}
+
+void CubismDebug::CheckIndexOutOfRangeError(const csmChar* const funcName, const csmUint32 index, const csmInt32 range)
+{
+    CubismLogError("%s() : index is out of range. index = %u, valid range = [0, %d].", funcName, index, range);
+}
+
 void CubismDebug::DumpBytes(CubismFramework::Option::LogLevel logLevel, const csmUint8* data, csmInt32 length)
 {
     for (csmInt32 i = 0; i < length; i++)

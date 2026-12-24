@@ -46,6 +46,20 @@ public:
     CubismDeviceInfo_Vulkan();
 
     /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_Vulkanのインスタンス
+     */
+    CubismDeviceInfo_Vulkan(const CubismDeviceInfo_Vulkan& d) = delete;
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_Vulkanのインスタンス
+     */
+    CubismDeviceInfo_Vulkan(CubismDeviceInfo_Vulkan&& d) noexcept;
+
+    /**
      * @brief   デストラクタ
      */
     ~CubismDeviceInfo_Vulkan();
@@ -63,6 +77,24 @@ public:
      * @return オフスクリーンマネージャーを返す
      */
     CubismOffscreenManager_Vulkan* GetOffscreenManager();
+
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_Vulkanのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismDeviceInfo_Vulkan& operator=(const CubismDeviceInfo_Vulkan& d) = delete;
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_Vulkanのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismDeviceInfo_Vulkan& operator=(CubismDeviceInfo_Vulkan&& d) noexcept;
 
 private:
     CubismPipeline_Vulkan _pipeline; ///< パイプライン

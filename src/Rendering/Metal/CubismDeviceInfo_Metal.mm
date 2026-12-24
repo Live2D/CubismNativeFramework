@@ -6,6 +6,7 @@
  */
 
 #include "CubismDeviceInfo_Metal.hpp"
+#include <utility>
 #include "Type/csmMap.hpp"
 
 //------------ LIVE2D NAMESPACE ------------
@@ -39,6 +40,12 @@ CubismDeviceInfo_Metal::CubismDeviceInfo_Metal()
 {
 }
 
+CubismDeviceInfo_Metal::CubismDeviceInfo_Metal(CubismDeviceInfo_Metal&& d) noexcept
+    : _shader(std::move(d._shader))
+    , _offscreenManager(std::move(d._offscreenManager))
+{
+}
+
 CubismDeviceInfo_Metal::~CubismDeviceInfo_Metal()
 {
 }
@@ -51,6 +58,17 @@ CubismShader_Metal* CubismDeviceInfo_Metal::GetShader()
 CubismOffscreenManager_Metal* CubismDeviceInfo_Metal::GetOffscreenManager()
 {
     return &_offscreenManager;
+}
+
+CubismDeviceInfo_Metal& CubismDeviceInfo_Metal::operator=(CubismDeviceInfo_Metal&& d) noexcept
+{
+    if (this != &d)
+    {
+        _shader = std::move(d._shader);
+        _offscreenManager = std::move(d._offscreenManager);
+    }
+
+    return *this;
 }
 
 }}}}

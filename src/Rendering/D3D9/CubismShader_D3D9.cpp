@@ -31,6 +31,14 @@ CubismShader_D3D9::CubismShader_D3D9()
 {
 }
 
+CubismShader_D3D9::CubismShader_D3D9(CubismShader_D3D9&& s) noexcept
+    : _shaderEffect(s._shaderEffect)
+    , _vertexFormat(s._vertexFormat)
+{
+    s._shaderEffect = nullptr;
+    s._vertexFormat = nullptr;
+}
+
 CubismShader_D3D9::~CubismShader_D3D9()
 {
     ReleaseShaderProgram();
@@ -110,6 +118,23 @@ void CubismShader_D3D9::GenerateShaders(LPDIRECT3DDEVICE9 device)
     }
 }
 
+CubismShader_D3D9& CubismShader_D3D9::operator=(CubismShader_D3D9&& s) noexcept
+{
+    if (this != &s)
+    {
+        // 現在のシェーダを解放してから処理する
+        ReleaseShaderProgram();
+
+        _shaderEffect = s._shaderEffect;
+        _vertexFormat = s._vertexFormat;
+
+        s._shaderEffect = nullptr;
+        s._vertexFormat = nullptr;
+    }
+
+    return *this;
+}
+
 csmBool CubismShader_D3D9::LoadShaderProgram(LPDIRECT3DDEVICE9 device, const csmString& shaderSrc, ID3DXEffect** effectPtr)
 {
     if (!device)
@@ -125,6 +150,22 @@ csmBool CubismShader_D3D9::LoadShaderProgram(LPDIRECT3DDEVICE9 device, const csm
     }
 
     return true;
+}
+
+void CubismShader_D3D9::OnBeforeDeviceReset()
+{
+    if (_shaderEffect)
+    {
+        _shaderEffect->OnLostDevice();
+    }
+}
+
+void CubismShader_D3D9::OnAfterDeviceReset()
+{
+    if (_shaderEffect)
+    {
+        _shaderEffect->OnResetDevice();
+    }
 }
 
 ID3DXEffect* CubismShader_D3D9::GetShaderEffect() const

@@ -49,9 +49,40 @@ public:
     static void OnDeviceLost(LPDIRECT3DDEVICE9 device);
 
     /**
+     * @brief   デバイスの Reset 直前の対応<br>
+     *           オフスクリーンレンダーテクスチャを解放し、シェーダーを Reset 直前の状態にする。<br>
+     *           シェーダー本体は維持する。
+     *
+     * @param[in]   device         -> 使用デバイス
+     */
+    static void OnBeforeDeviceReset(LPDIRECT3DDEVICE9 device);
+
+    /**
+     * @brief   デバイスの Reset 直後の対応<br>
+     *           シェーダーの内部リソースを再取得する。
+     *
+     * @param[in]   device         -> 使用デバイス
+     */
+    static void OnAfterDeviceReset(LPDIRECT3DDEVICE9 device);
+
+    /**
      * @brief   コンストラクタ
      */
     CubismDeviceInfo_D3D9();
+
+    /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_D3D9のインスタンス
+     */
+    CubismDeviceInfo_D3D9(const CubismDeviceInfo_D3D9& d) = delete;
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_D3D9のインスタンス
+     */
+    CubismDeviceInfo_D3D9(CubismDeviceInfo_D3D9&& d) noexcept;
 
     /**
      * @brief   デストラクタ
@@ -78,6 +109,24 @@ public:
      * @return オフスクリーンマネージャーを返す
      */
     CubismOffscreenManager_D3D9* GetOffscreenManager();
+
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_D3D9のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismDeviceInfo_D3D9& operator=(const CubismDeviceInfo_D3D9& d) = delete;
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_D3D9のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismDeviceInfo_D3D9& operator=(CubismDeviceInfo_D3D9&& d) noexcept;
 
 private:
     CubismShader_D3D9 _shader; ///< シェーダー

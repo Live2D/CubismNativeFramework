@@ -25,6 +25,20 @@ public:
     CubismOffscreenManager_D3D9();
 
     /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   m   ->  CubismOffscreenManager_D3D9のインスタンス
+     */
+    CubismOffscreenManager_D3D9(const CubismOffscreenManager_D3D9& m) = delete;
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   m   ->  CubismOffscreenManager_D3D9のインスタンス
+     */
+    CubismOffscreenManager_D3D9(CubismOffscreenManager_D3D9&& m) noexcept;
+
+    /**
      * @brief   デストラクタ
      */
     ~CubismOffscreenManager_D3D9();
@@ -40,6 +54,23 @@ public:
      */
     CubismRenderTarget_D3D9* GetOffscreenRenderTarget(LPDIRECT3DDEVICE9 device, csmUint32 width, csmUint32 height);
 
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   m   ->  CubismOffscreenManager_D3D9のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismOffscreenManager_D3D9& operator=(const CubismOffscreenManager_D3D9& m) = delete;
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   m   ->  CubismOffscreenManager_D3D9のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismOffscreenManager_D3D9& operator=(CubismOffscreenManager_D3D9&& m) noexcept;
 };
 
 }}}}

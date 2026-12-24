@@ -129,6 +129,17 @@ public:
     void EndFrame();
 
     /**
+     * @brief  デバイスの Reset 直前に呼ぶ。
+     *          このレンダラーが所有する D3DPOOL_DEFAULT レンダーターゲット
+     *          （_modelRenderTargets, _drawableMasks, _offscreenMasks）を解放する。
+     *          シェーダー、頂点バッファ、テクスチャ Bind 情報、クリッピングマネージャは維持する。
+     *          解放したレンダーターゲットは次回の描画時に再作成される。
+     *          デバイス単位で共有する CubismOffscreenManager のレンダーターゲットは対象外となる。
+     *          呼び出し側で Reset 前に別途解放すること。
+     */
+    void OnBeforeDeviceReset();
+
+    /**
      * @brief   レンダラの初期化処理を実行する
      *           引数に渡したモデルからレンダラの初期化処理に必要な情報を取り出すことができる
      *
@@ -525,8 +536,9 @@ private:
      * @brief   RenderStateManagerにテクスチャフィルターを設定する
      *
      * @param[in]   useDrawable -> 画像の読み込みとしてDrawableを使用するか
+     * @param[in]   masked      -> マスクテクスチャを使用するか
      */
-    void SetTextureFilter(csmBool useDrawable) const;
+    void SetTextureFilter(csmBool useDrawable, csmBool masked) const;
 
     /**
      * @brief  色関連の定数バッファを設定

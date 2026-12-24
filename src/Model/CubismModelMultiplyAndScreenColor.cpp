@@ -10,15 +10,6 @@
 
 namespace Live2D { namespace Cubism { namespace Framework {
 
-namespace
-{
-    // 警告ログメッセージ
-    void WarnIndexOutOfRange(const csmChar* const funcName, const csmInt32 partIndex, const csmInt32 range)
-    {
-        CubismLogWarning("%s() : index is out of range. index = %d, valid range = [0, %d].", funcName, partIndex, range);
-    }
-}
-
 CubismModelMultiplyAndScreenColor::CubismModelMultiplyAndScreenColor(const CubismModel* model, const csmVector<CubismModelPartInfo>* partsHierarchy)
     : _model(model)
     , _partsHierarchy(partsHierarchy)
@@ -91,7 +82,7 @@ void CubismModelMultiplyAndScreenColor::SetPartMultiplyColorEnabled(const csmInt
 {
     if (partIndex < 0 || _model->GetPartCount() <= partIndex)
     {
-        WarnIndexOutOfRange(__func__, partIndex, _model->GetPartCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, _model->GetPartCount() - 1);
         return;
     }
 
@@ -102,7 +93,7 @@ csmBool CubismModelMultiplyAndScreenColor::GetPartMultiplyColorEnabled(const csm
 {
     if (partIndex < 0 || _model->GetPartCount() <= partIndex)
     {
-        WarnIndexOutOfRange(__func__, partIndex, _model->GetPartCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, _model->GetPartCount() - 1);
         return false;
     }
 
@@ -113,7 +104,7 @@ void CubismModelMultiplyAndScreenColor::SetPartScreenColorEnabled(const csmInt32
 {
     if (partIndex < 0 || _model->GetPartCount() <= partIndex)
     {
-        WarnIndexOutOfRange(__func__, partIndex, _model->GetPartCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, _model->GetPartCount() - 1);
         return;
     }
 
@@ -124,7 +115,7 @@ csmBool CubismModelMultiplyAndScreenColor::GetPartScreenColorEnabled(const csmIn
 {
     if (partIndex < 0 || _model->GetPartCount() <= partIndex)
     {
-        WarnIndexOutOfRange(__func__, partIndex, _model->GetPartCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, _model->GetPartCount() - 1);
         return false;
     }
 
@@ -140,7 +131,7 @@ void CubismModelMultiplyAndScreenColor::SetPartMultiplyColor(const csmInt32 part
 {
     if (partIndex < 0 || _model->GetPartCount() <= partIndex)
     {
-        WarnIndexOutOfRange(__func__, partIndex, _model->GetPartCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, _model->GetPartCount() - 1);
         return;
     }
 
@@ -151,7 +142,7 @@ Rendering::CubismRenderer::CubismTextureColor CubismModelMultiplyAndScreenColor:
 {
     if (partIndex < 0 || _model->GetPartCount() <= partIndex)
     {
-        WarnIndexOutOfRange(__func__, partIndex, _model->GetPartCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, _model->GetPartCount() - 1);
         return { 1.0f, 1.0f, 1.0f, 1.0f };
     }
 
@@ -167,7 +158,7 @@ void CubismModelMultiplyAndScreenColor::SetPartScreenColor(const csmInt32 partIn
 {
     if (partIndex < 0 || _model->GetPartCount() <= partIndex)
     {
-        WarnIndexOutOfRange(__func__, partIndex, _model->GetPartCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, _model->GetPartCount() - 1);
         return;
     }
 
@@ -178,7 +169,7 @@ Rendering::CubismRenderer::CubismTextureColor CubismModelMultiplyAndScreenColor:
 {
     if (partIndex < 0 || _model->GetPartCount() <= partIndex)
     {
-        WarnIndexOutOfRange(__func__, partIndex, _model->GetPartCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, _model->GetPartCount() - 1);
         return { 0.0f, 0.0f, 0.0f, 1.0f };
     }
 
@@ -189,7 +180,7 @@ void CubismModelMultiplyAndScreenColor::SetDrawableMultiplyColorEnabled(const cs
 {
     if (drawableIndex < 0 || _model->GetDrawableCount() <= drawableIndex)
     {
-        WarnIndexOutOfRange(__func__, drawableIndex, _model->GetDrawableCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, _model->GetDrawableCount() - 1);
         return;
     }
 
@@ -200,7 +191,7 @@ csmBool CubismModelMultiplyAndScreenColor::GetDrawableMultiplyColorEnabled(const
 {
     if (drawableIndex < 0 || _model->GetDrawableCount() <= drawableIndex)
     {
-        WarnIndexOutOfRange(__func__, drawableIndex, _model->GetDrawableCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, _model->GetDrawableCount() - 1);
         return false;
     }
 
@@ -211,7 +202,7 @@ void CubismModelMultiplyAndScreenColor::SetDrawableScreenColorEnabled(const csmI
 {
     if (drawableIndex < 0 || _model->GetDrawableCount() <= drawableIndex)
     {
-        WarnIndexOutOfRange(__func__, drawableIndex, _model->GetDrawableCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, _model->GetDrawableCount() - 1);
         return;
     }
 
@@ -222,7 +213,7 @@ csmBool CubismModelMultiplyAndScreenColor::GetDrawableScreenColorEnabled(const c
 {
     if (drawableIndex < 0 || _model->GetDrawableCount() <= drawableIndex)
     {
-        WarnIndexOutOfRange(__func__, drawableIndex, _model->GetDrawableCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, _model->GetDrawableCount() - 1);
         return false;
     }
 
@@ -238,7 +229,7 @@ void CubismModelMultiplyAndScreenColor::SetDrawableMultiplyColor(const csmInt32 
 {
     if (drawableIndex < 0 || _model->GetDrawableCount() <= drawableIndex)
     {
-        WarnIndexOutOfRange(__func__, drawableIndex, _model->GetDrawableCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, _model->GetDrawableCount() - 1);
         return;
     }
 
@@ -252,7 +243,7 @@ Rendering::CubismRenderer::CubismTextureColor CubismModelMultiplyAndScreenColor:
 {
     if (drawableIndex < 0 || _model->GetDrawableCount() <= drawableIndex)
     {
-        WarnIndexOutOfRange(__func__, drawableIndex, _model->GetDrawableCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, _model->GetDrawableCount() - 1);
         return { 1.0f, 1.0f, 1.0f, 1.0f };
     }
 
@@ -274,7 +265,7 @@ void CubismModelMultiplyAndScreenColor::SetDrawableScreenColor(const csmInt32 dr
 {
     if (drawableIndex < 0 || _model->GetDrawableCount() <= drawableIndex)
     {
-        WarnIndexOutOfRange(__func__, drawableIndex, _model->GetDrawableCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, _model->GetDrawableCount() - 1);
         return;
     }
 
@@ -288,7 +279,7 @@ Rendering::CubismRenderer::CubismTextureColor CubismModelMultiplyAndScreenColor:
 {
     if (drawableIndex < 0 || _model->GetDrawableCount() <= drawableIndex)
     {
-        WarnIndexOutOfRange(__func__, drawableIndex, _model->GetDrawableCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, _model->GetDrawableCount() - 1);
         return { 0.0f, 0.0f, 0.0f, 1.0f };
     }
 
@@ -305,7 +296,7 @@ void CubismModelMultiplyAndScreenColor::SetOffscreenMultiplyColorEnabled(const c
 {
     if (offscreenIndex < 0 || _model->GetOffscreenCount() <= offscreenIndex)
     {
-        WarnIndexOutOfRange(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
         return;
     }
 
@@ -316,7 +307,7 @@ csmBool CubismModelMultiplyAndScreenColor::GetOffscreenMultiplyColorEnabled(cons
 {
     if (offscreenIndex < 0 || _model->GetOffscreenCount() <= offscreenIndex)
     {
-        WarnIndexOutOfRange(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
         return false;
     }
 
@@ -327,7 +318,7 @@ void CubismModelMultiplyAndScreenColor::SetOffscreenScreenColorEnabled(const csm
 {
     if (offscreenIndex < 0 || _model->GetOffscreenCount() <= offscreenIndex)
     {
-        WarnIndexOutOfRange(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
         return;
     }
 
@@ -338,7 +329,7 @@ csmBool CubismModelMultiplyAndScreenColor::GetOffscreenScreenColorEnabled(const 
 {
     if (offscreenIndex < 0 || _model->GetOffscreenCount() <= offscreenIndex)
     {
-        WarnIndexOutOfRange(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
         return false;
     }
 
@@ -354,7 +345,7 @@ void CubismModelMultiplyAndScreenColor::SetOffscreenMultiplyColor(const csmInt32
 {
     if (offscreenIndex < 0 || _model->GetOffscreenCount() <= offscreenIndex)
     {
-        WarnIndexOutOfRange(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
         return;
     }
 
@@ -368,7 +359,7 @@ Rendering::CubismRenderer::CubismTextureColor CubismModelMultiplyAndScreenColor:
 {
     if (offscreenIndex < 0 || _model->GetOffscreenCount() <= offscreenIndex)
     {
-        WarnIndexOutOfRange(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
         return { 1.0f, 1.0f, 1.0f, 1.0f };
     }
 
@@ -390,7 +381,7 @@ void CubismModelMultiplyAndScreenColor::SetOffscreenScreenColor(const csmInt32 o
 {
     if (offscreenIndex < 0 || _model->GetOffscreenCount() <= offscreenIndex)
     {
-        WarnIndexOutOfRange(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
         return;
     }
 
@@ -404,7 +395,7 @@ Rendering::CubismRenderer::CubismTextureColor CubismModelMultiplyAndScreenColor:
 {
     if (offscreenIndex < 0 || _model->GetOffscreenCount() <= offscreenIndex)
     {
-        WarnIndexOutOfRange(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, _model->GetOffscreenCount() - 1);
         return { 0.0f, 0.0f, 0.0f, 1.0f };
     }
 

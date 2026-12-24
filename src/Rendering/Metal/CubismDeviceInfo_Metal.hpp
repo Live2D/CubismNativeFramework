@@ -46,6 +46,20 @@ public:
     CubismDeviceInfo_Metal();
 
     /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_Metalのインスタンス
+     */
+    CubismDeviceInfo_Metal(const CubismDeviceInfo_Metal& d) = delete;
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_Metalのインスタンス
+     */
+    CubismDeviceInfo_Metal(CubismDeviceInfo_Metal&& d) noexcept;
+
+    /**
      * @brief   デストラクタ
      */
     ~CubismDeviceInfo_Metal();
@@ -63,6 +77,24 @@ public:
      * @return オフスクリーンマネージャーを返す
      */
     CubismOffscreenManager_Metal* GetOffscreenManager();
+
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_Metalのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismDeviceInfo_Metal& operator=(const CubismDeviceInfo_Metal& d) = delete;
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_Metalのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismDeviceInfo_Metal& operator=(CubismDeviceInfo_Metal&& d) noexcept;
 
 private:
     CubismShader_Metal _shader; ///< シェーダー

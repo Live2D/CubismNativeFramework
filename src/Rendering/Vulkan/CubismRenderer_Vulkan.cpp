@@ -6,6 +6,7 @@
  */
 
 #include "CubismRenderer_Vulkan.hpp"
+#include <utility>
 #include "CubismDeviceInfo_Vulkan.hpp"
 #include "CubismOffscreenManager_Vulkan.hpp"
 #include "Math/CubismMatrix44.hpp"
@@ -256,6 +257,13 @@ void CubismClippingManager_Vulkan::SetupClippingContext(CubismModel& model, VkCo
     {
         // --- 実際に１つのマスクを描く ---
         CubismClippingContext_Vulkan* clipContext = _clippingContextListForMask[clipIndex];
+
+        // 有効でないならスキップ
+        if (!clipContext->_isUsing)
+        {
+            continue;
+        }
+
         csmRectF* allClippedDrawRect = clipContext->_allClippedDrawRect; //このマスクを使う、全ての描画オブジェクトの論理座標上の囲み矩形
         csmRectF* layoutBoundsOnTex01 = clipContext->_layoutBounds; //この中にマスクを収める
         const csmFloat32 MARGIN = 0.05f;
@@ -331,8 +339,6 @@ CubismClippingContext_Vulkan::CubismClippingContext_Vulkan(
     const csmInt32* clippingDrawableIndices, csmInt32 clipCount)
     : CubismClippingContext(clippingDrawableIndices, clipCount)
 {
-    _isUsing = false;
-
     _owner = manager;
 }
 
@@ -356,6 +362,11 @@ const csmInt32 ShaderCount = ShaderNames_ShaderCount;
 
 CubismPipeline_Vulkan::CubismPipeline_Vulkan()
 {}
+
+CubismPipeline_Vulkan::CubismPipeline_Vulkan(CubismPipeline_Vulkan&& p) noexcept
+    : _pipelineResource(std::move(p._pipelineResource))
+{
+}
 
 CubismPipeline_Vulkan::~CubismPipeline_Vulkan()
 {
@@ -394,7 +405,7 @@ VkShaderModule CubismPipeline_Vulkan::PipelineResource::CreateShaderModule(VkDev
     return shaderModule;
 }
 
-csmBool CubismPipeline_Vulkan::PipelineResource::CreateGraphicsPipeline(csmString vertFileName, csmString fragFileName,
+csmBool CubismPipeline_Vulkan::PipelineResource::CreateGraphicsPipeline(const csmString& vertFileName, const csmString& fragFileName,
                                                                      VkDescriptorSetLayout descriptorSetLayout,
                                                                      csmUint32 shaderName,
                                                                      csmInt32 colorBlendMode, csmInt32 alphaBlendMode)
@@ -760,6 +771,19 @@ void CubismPipeline_Vulkan::ReleaseShaderProgram()
             _pipelineResource[i] = NULL;
         }
     }
+}
+
+CubismPipeline_Vulkan& CubismPipeline_Vulkan::operator=(CubismPipeline_Vulkan&& p) noexcept
+{
+    if (this != &p)
+    {
+        // 現在のパイプラインを解放してから処理する
+        ReleaseShaderProgram();
+
+        _pipelineResource = std::move(p._pipelineResource);
+    }
+
+    return *this;
 }
 
 /*********************************************************************************************************************
@@ -1520,7 +1544,7 @@ void CubismRenderer_Vulkan::Initialize(CubismModel* model, csmInt32 maskBufferCo
             for (csmInt32 i = 0; i < maskBufferCount; i++)
             {
                 _drawableMaskBuffers[buffer][i].CreateRenderTarget(s_device, s_physicalDevice, bufferWidth, bufferHeight,
-                    s_imageFormat, s_depthFormat);
+                    s_imageFormat, s_depthFormat, VK_FILTER_LINEAR);
             }
         }
     }
@@ -1545,7 +1569,7 @@ void CubismRenderer_Vulkan::Initialize(CubismModel* model, csmInt32 maskBufferCo
             // バックバッファ分確保
             for (csmInt32 i = 0; i < maskBufferCount; ++i)
             {
-                _offscreenMaskBuffers[buffer][i].CreateRenderTarget(s_device, s_physicalDevice, bufferWidth, bufferHeight, s_imageFormat, s_depthFormat);
+                _offscreenMaskBuffers[buffer][i].CreateRenderTarget(s_device, s_physicalDevice, bufferWidth, bufferHeight, s_imageFormat, s_depthFormat, VK_FILTER_LINEAR);
             }
         }
     }
@@ -2407,7 +2431,7 @@ void CubismRenderer_Vulkan::DoDrawModel()
                     s_device, s_physicalDevice,
                     static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().X),
                     static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().Y),
-                    s_imageFormat, s_depthFormat
+                    s_imageFormat, s_depthFormat, VK_FILTER_LINEAR
                 );
             }
         }
@@ -2436,7 +2460,7 @@ void CubismRenderer_Vulkan::DoDrawModel()
                     s_device, s_physicalDevice,
                     static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().X),
                     static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().Y),
-                    s_imageFormat, s_depthFormat
+                    s_imageFormat, s_depthFormat, VK_FILTER_LINEAR
                 );
             }
         }
@@ -2873,6 +2897,12 @@ void CubismRenderer_Vulkan::DrawDrawable(csmInt32 drawableIndex,
     );
     vkCmdSetScissor(drawCommandBuffer, 0, 1, &rect);
 
+    // マスクが使用されていない場合はクリッピングコンテキストをセットしない
+    if (clipContext != NULL && !clipContext->_isUsing)
+    {
+        clipContext = NULL;
+    }
+
     // クリッピングマスクをセットする
     SetClippingContextBufferForDraw(clipContext);
     IsCulling(GetModel()->GetDrawableCulling(drawableIndex) != 0);
@@ -3092,6 +3122,12 @@ void CubismRenderer_Vulkan::DrawOffscreen(CubismOffscreenRenderTarget_Vulkan* cu
             );
             vkCmdSetScissor(drawCommandBuffer, 0, 1, &rectRestore);
         }
+    }
+
+    // マスクが使用されていない場合はクリッピングコンテキストをセットしない
+    if (clipContext != NULL && !clipContext->_isUsing)
+    {
+        clipContext = NULL;
     }
 
     // クリッピングマスクをセットする

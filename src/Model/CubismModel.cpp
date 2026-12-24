@@ -57,6 +57,14 @@ void CubismModel::AddParameterValue(CubismIdHandle parameterId, csmFloat32 value
 
 void CubismModel::AddParameterValue(csmInt32 parameterIndex, csmFloat32 value, csmFloat32 weight)
 {
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        if (!_notExistParameterValues.IsExist(parameterIndex))
+        {
+            Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+            return;
+        }
+    }
     SetParameterValue(parameterIndex, (GetParameterValue(parameterIndex) + (value * weight)));
 }
 
@@ -68,6 +76,14 @@ void CubismModel::MultiplyParameterValue(CubismIdHandle parameterId, csmFloat32 
 
 void CubismModel::MultiplyParameterValue(csmInt32 parameterIndex, csmFloat32 value, csmFloat32 weight)
 {
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        if (!_notExistParameterValues.IsExist(parameterIndex))
+        {
+            Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+            return;
+        }
+    }
     SetParameterValue(parameterIndex, (GetParameterValue(parameterIndex) * (1.0f + (value - 1.0f) * weight)));
 }
 
@@ -102,7 +118,11 @@ void CubismModel::SetPartOpacity(csmInt32 partIndex, csmFloat32 opacity)
     }
 
     //インデックスの範囲内検知
-    CSM_ASSERT(0 <= partIndex && partIndex < GetPartCount());
+    if (partIndex < 0 || GetPartCount() <= partIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, GetPartCount() - 1);
+        return;
+    }
 
     _partOpacities[partIndex] = opacity;
 }
@@ -129,16 +149,21 @@ csmFloat32 CubismModel::GetPartOpacity(csmInt32 partIndex)
     }
 
     //インデックスの範囲内検知
-    CSM_ASSERT(0 <= partIndex && partIndex < GetPartCount());
+    if (partIndex < 0 || GetPartCount() <= partIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, GetPartCount() - 1);
+        return 0.0f;
+    }
 
     return _partOpacities[partIndex];
 }
 
 csmFloat32 CubismModel::GetOffscreenOpacity(csmInt32 offscreenIndex) const
 {
-    if (offscreenIndex < 0 || offscreenIndex >= Core::csmGetOffscreenCount(GetModel()))
+    if (offscreenIndex < 0 || GetOffscreenCount() <= offscreenIndex)
     {
-        return 1.0f; // オフスクリーンが無いのでスキップ
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, GetOffscreenCount() - 1);
+        return 1.0f;
     }
 
     return  Core::csmGetOffscreenOpacities(GetModel())[offscreenIndex];
@@ -151,21 +176,41 @@ csmInt32 CubismModel::GetParameterCount() const
 
 Core::csmParameterType CubismModel::GetParameterType(csmUint32 parameterIndex) const
 {
+    if (static_cast<csmUint32>(GetParameterCount()) <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return static_cast<Core::csmParameterType>(0);
+    }
     return Core::csmGetParameterTypes(_model)[parameterIndex];
 }
 
 csmFloat32 CubismModel::GetParameterDefaultValue(csmUint32 parameterIndex) const
 {
+    if (static_cast<csmUint32>(GetParameterCount()) <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return 0.0f;
+    }
     return Core::csmGetParameterDefaultValues(_model)[parameterIndex];
 }
 
 csmFloat32 CubismModel::GetParameterMaximumValue(csmUint32 parameterIndex) const
 {
+    if (static_cast<csmUint32>(GetParameterCount()) <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return 0.0f;
+    }
     return Core::csmGetParameterMaximumValues(_model)[parameterIndex];
 }
 
 csmFloat32 CubismModel::GetParameterMinimumValue(csmUint32 parameterIndex) const
 {
+    if (static_cast<csmUint32>(GetParameterCount()) <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return 0.0f;
+    }
     return Core::csmGetParameterMinimumValues(_model)[parameterIndex];
 }
 
@@ -202,7 +247,11 @@ csmInt32 CubismModel::GetParameterIndex(CubismIdHandle parameterId)
 
 CubismIdHandle CubismModel::GetParameterId(csmUint32 parameterIndex)
 {
-    CSM_ASSERT(0 <= parameterIndex && parameterIndex < _parameterIds.GetSize());
+    if (_parameterIds.GetSize() <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, _parameterIds.GetSize() - 1);
+        return NULL;
+    }
     return _parameterIds[parameterIndex];
 }
 
@@ -214,7 +263,11 @@ csmFloat32 CubismModel::GetParameterValue(csmInt32 parameterIndex)
     }
 
     //インデックスの範囲内検知
-    CSM_ASSERT(0 <= parameterIndex && parameterIndex < GetParameterCount());
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return 0.0f;
+    }
 
     return _parameterValues[parameterIndex];
 }
@@ -231,7 +284,11 @@ void CubismModel::SetParameterValue(csmInt32 parameterIndex, csmFloat32 value, c
     }
 
     //インデックスの範囲内検知
-    CSM_ASSERT(0 <= parameterIndex && parameterIndex < GetParameterCount());
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return;
+    }
 
     if (IsRepeat(parameterIndex))
     {
@@ -244,7 +301,7 @@ void CubismModel::SetParameterValue(csmInt32 parameterIndex, csmFloat32 value, c
 
     _parameterValues[parameterIndex] = (weight == 1)
                                       ? value
-                                      : _parameterValues[parameterIndex] = (_parameterValues[parameterIndex] * (1 - weight)) + (value * weight);
+                                      : (_parameterValues[parameterIndex] * (1 - weight)) + (value * weight);
 }
 
 csmBool CubismModel::IsRepeat(const csmInt32 parameterIndex) const
@@ -255,7 +312,11 @@ csmBool CubismModel::IsRepeat(const csmInt32 parameterIndex) const
     }
 
     //インデックスの範囲内検知
-    CSM_ASSERT(0 <= parameterIndex && parameterIndex < GetParameterCount());
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return false;
+    }
 
     csmBool isRepeat;
 
@@ -282,7 +343,11 @@ csmFloat32 CubismModel::GetParameterRepeatValue(const csmInt32 parameterIndex, c
     }
 
     //インデックスの範囲内検知
-    CSM_ASSERT(0 <= parameterIndex && parameterIndex < GetParameterCount());
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return value;
+    }
 
     const csmFloat32 maxValue = Core::csmGetParameterMaximumValues(_model)[parameterIndex];
     const csmFloat32 minValue = Core::csmGetParameterMinimumValues(_model)[parameterIndex];
@@ -324,7 +389,11 @@ csmFloat32 CubismModel::GetParameterClampValue(const csmInt32 parameterIndex, co
     }
 
     //インデックスの範囲内検知
-    CSM_ASSERT(0 <= parameterIndex && parameterIndex < GetParameterCount());
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return value;
+    }
 
     const csmFloat32 maxValue = Core::csmGetParameterMaximumValues(_model)[parameterIndex];
     const csmFloat32 minValue = Core::csmGetParameterMinimumValues(_model)[parameterIndex];
@@ -334,6 +403,11 @@ csmFloat32 CubismModel::GetParameterClampValue(const csmInt32 parameterIndex, co
 
 csmBool CubismModel::GetParameterRepeats(csmUint32 parameterIndex) const
 {
+    if (static_cast<csmUint32>(GetParameterCount()) <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return false;
+    }
     return Core::csmGetParameterRepeats(_model)[parameterIndex];
 }
 
@@ -440,6 +514,11 @@ csmInt32 CubismModel::GetDrawableIndex(CubismIdHandle drawableId) const
 
 const csmFloat32* CubismModel::GetDrawableVertices(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return NULL;
+    }
     return reinterpret_cast<const csmFloat32*>(GetDrawableVertexPositions(drawableIndex));
 }
 
@@ -645,13 +724,21 @@ void CubismModel::SetupPartsHierarchy()
 
 CubismIdHandle CubismModel::GetDrawableId(csmInt32 drawableIndex) const
 {
-    CSM_ASSERT(0 <= drawableIndex && drawableIndex < _drawableIds.GetSize());
+    if (drawableIndex < 0 || _drawableIds.GetSize() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, _drawableIds.GetSize() - 1);
+        return NULL;
+    }
     return _drawableIds[drawableIndex];
 }
 
 CubismIdHandle CubismModel::GetPartId(csmUint32 partIndex)
 {
-    CSM_ASSERT(0 <= partIndex && partIndex < _partIds.GetSize());
+    if (_partIds.GetSize() <= partIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, _partIds.GetSize() - 1);
+        return NULL;
+    }
     return _partIds[partIndex];
 }
 
@@ -681,6 +768,11 @@ const csmInt32* CubismModel::GetOffscreenOwnerIndices() const
 
 const CubismIdHandle CubismModel::GetOffscreenOwnerId(csmUint32 offscreenIndex) const
 {
+    if (static_cast<csmUint32>(GetOffscreenCount()) <= offscreenIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, GetOffscreenCount() - 1);
+        return NULL;
+    }
     const csmUint32 ownerIndex = GetOffscreenOwnerIndices()[offscreenIndex];
     return CubismFramework::GetIdManager()->GetId(Core::csmGetPartIds(_model)[ownerIndex]);
 }
@@ -693,118 +785,218 @@ csmInt32 CubismModel::GetDrawableCount() const
 
 csmInt32 CubismModel::GetDrawableTextureIndex(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return -1;
+    }
     const csmInt32* textureIndices = Core::csmGetDrawableTextureIndices(_model);
     return textureIndices[drawableIndex];
 }
 
 csmInt32 CubismModel::GetDrawableVertexIndexCount(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return 0;
+    }
     const csmInt32* indexCounts = Core::csmGetDrawableIndexCounts(_model);
     return indexCounts[drawableIndex];
 }
 
 csmInt32 CubismModel::GetDrawableVertexCount(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return 0;
+    }
     const csmInt32* vertexCounts = Core::csmGetDrawableVertexCounts(_model);
     return vertexCounts[drawableIndex];
 }
 
 const csmUint16* CubismModel::GetDrawableVertexIndices(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return NULL;
+    }
     const csmUint16** indicesArray = Core::csmGetDrawableIndices(_model);
     return indicesArray[drawableIndex];
 }
 
 const Core::csmVector2* CubismModel::GetDrawableVertexPositions(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return NULL;
+    }
     const Core::csmVector2** verticesArray = Core::csmGetDrawableVertexPositions(_model);
     return verticesArray[drawableIndex];
 }
 
 const Core::csmVector2* CubismModel::GetDrawableVertexUvs(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return NULL;
+    }
     const Core::csmVector2** uvsArray = Core::csmGetDrawableVertexUvs(_model);
     return uvsArray[drawableIndex];
 }
 
 csmFloat32 CubismModel::GetDrawableOpacity(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return 0.0f;
+    }
     const csmFloat32* opacities = Core::csmGetDrawableOpacities(_model);
     return opacities[drawableIndex];
 }
 
 Core::csmVector4 CubismModel::GetDrawableMultiplyColor(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return { 1.0f, 1.0f, 1.0f, 1.0f };
+    }
     const Core::csmVector4* multiplyColors = Core::csmGetDrawableMultiplyColors(_model);
     return multiplyColors[drawableIndex];
 }
 
 Core::csmVector4 CubismModel::GetDrawableScreenColor(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return { 0.0f, 0.0f, 0.0f, 1.0f };
+    }
     const Core::csmVector4* screenColors = Core::csmGetDrawableScreenColors(_model);
     return screenColors[drawableIndex];
 }
 
 Core::csmVector4 CubismModel::GetOffscreenMultiplyColor(csmInt32 offscreenIndex) const
 {
+    if (offscreenIndex < 0 || GetOffscreenCount() <= offscreenIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, GetOffscreenCount() - 1);
+        return { 1.0f, 1.0f, 1.0f, 1.0f };
+    }
     const Core::csmVector4* offscreenColors = Core::csmGetOffscreenMultiplyColors(_model);
     return offscreenColors[offscreenIndex];
 }
 
 Core::csmVector4 CubismModel::GetOffscreenScreenColor(csmInt32 offscreenIndex) const
 {
+    if (offscreenIndex < 0 || GetOffscreenCount() <= offscreenIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, GetOffscreenCount() - 1);
+        return { 0.0f, 0.0f, 0.0f, 1.0f };
+    }
     const Core::csmVector4* offscreenColors = Core::csmGetOffscreenScreenColors(_model);
     return offscreenColors[offscreenIndex];
 }
 
 csmInt32 CubismModel::GetDrawableParentPartIndex(csmUint32 drawableIndex) const
 {
+    if (static_cast<csmUint32>(GetDrawableCount()) <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return -1;
+    }
     return Core::csmGetDrawableParentPartIndices(_model)[drawableIndex];
 }
 
 csmInt32 CubismModel::GetPartParentPartIndex(csmUint32 partIndex) const
 {
+    if (static_cast<csmUint32>(GetPartCount()) <= partIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partIndex, GetPartCount() - 1);
+        return -1;
+    }
     return Core::csmGetPartParentPartIndices(_model)[partIndex];
 }
 
 csmBool CubismModel::GetDrawableDynamicFlagIsVisible(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return false;
+    }
     const Core::csmFlags* dynamicFlags = Core::csmGetDrawableDynamicFlags(_model);
     return IsBitSet(dynamicFlags[drawableIndex], Core::csmIsVisible)!=0 ? true : false;
 }
 
 csmBool CubismModel::GetDrawableDynamicFlagVisibilityDidChange(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return false;
+    }
     const Core::csmFlags* dynamicFlags = Core::csmGetDrawableDynamicFlags(_model);
     return IsBitSet(dynamicFlags[drawableIndex], Core::csmVisibilityDidChange)!=0 ? true : false;
 }
 
 csmBool CubismModel::GetDrawableDynamicFlagOpacityDidChange(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return false;
+    }
     const Core::csmFlags* dynamicFlags = Core::csmGetDrawableDynamicFlags(_model);
     return IsBitSet(dynamicFlags[drawableIndex], Core::csmOpacityDidChange) != 0 ? true : false;
 }
 
 csmBool CubismModel::GetDrawableDynamicFlagDrawOrderDidChange(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return false;
+    }
     const Core::csmFlags* dynamicFlags = Core::csmGetDrawableDynamicFlags(_model);
     return IsBitSet(dynamicFlags[drawableIndex], Core::csmDrawOrderDidChange) != 0 ? true : false;
 }
 
 csmBool CubismModel::GetDrawableDynamicFlagRenderOrderDidChange(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return false;
+    }
     const Core::csmFlags* dynamicFlags = Core::csmGetDrawableDynamicFlags(_model);
     return IsBitSet(dynamicFlags[drawableIndex], Core::csmRenderOrderDidChange) != 0 ? true : false;
 }
 
 csmBool CubismModel::GetDrawableDynamicFlagVertexPositionsDidChange(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return false;
+    }
     const Core::csmFlags* dynamicFlags = Core::csmGetDrawableDynamicFlags(_model);
     return IsBitSet(dynamicFlags[drawableIndex], Core::csmVertexPositionsDidChange) != 0 ? true : false;
 }
 
 csmBool CubismModel::GetDrawableDynamicFlagBlendColorDidChange(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return false;
+    }
     const Core::csmFlags* dynamicFlags = Core::csmGetDrawableDynamicFlags(_model);
     return IsBitSet(dynamicFlags[drawableIndex], Core::csmBlendColorDidChange) != 0 ? true : false;
 }
@@ -812,6 +1004,12 @@ csmBool CubismModel::GetDrawableDynamicFlagBlendColorDidChange(csmInt32 drawable
 csmBlendMode CubismModel::GetDrawableBlendModeType(csmInt32 drawableIndex) const
 {
     csmBlendMode blendMode;
+
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return blendMode;
+    }
 
     // 5.2以前のモデルでも使用することが可能
     const csmInt32* const blendModes = Core::csmGetDrawableBlendModes(_model);
@@ -824,6 +1022,12 @@ csmBlendMode CubismModel::GetOffscreenBlendModeType(csmInt32 offscreenIndex) con
 {
     csmBlendMode blendMode;
 
+    if (offscreenIndex < 0 || GetOffscreenCount() <= offscreenIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, GetOffscreenCount() - 1);
+        return blendMode;
+    }
+
     const csmInt32* blendModes = Core::csmGetOffscreenBlendModes(_model);
     if (blendModes)
     {
@@ -835,12 +1039,22 @@ csmBlendMode CubismModel::GetOffscreenBlendModeType(csmInt32 offscreenIndex) con
 
 csmBool CubismModel::GetDrawableInvertedMask(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return false;
+    }
     const csmUint8* constantFlags = Core::csmGetDrawableConstantFlags(_model);
     return IsBitSet(constantFlags[drawableIndex], Core::csmIsInvertedMask) != 0 ? true : false;
 }
 
 csmBool CubismModel::GetOffscreenInvertedMask(csmInt32 offscreenIndex) const
 {
+    if (offscreenIndex < 0 || GetOffscreenCount() <= offscreenIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, GetOffscreenCount() - 1);
+        return false;
+    }
     const csmUint8* constantFlags = Core::csmGetOffscreenConstantFlags(_model);
     return IsBitSet(constantFlags[offscreenIndex], Core::csmIsInvertedMask) != 0 ? true : false;
 }
@@ -921,21 +1135,41 @@ void CubismModel::SetOverrideFlagForModelParameterRepeat(csmBool isRepeat)
 
 csmBool CubismModel::GetOverrideFlagForParameterRepeat(csmInt32 parameterIndex) const
 {
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return false;
+    }
     return _userParameterRepeatDataList[parameterIndex].IsOverridden;
 }
 
 void CubismModel::SetOverrideFlagForParameterRepeat(csmInt32 parameterIndex, csmBool value)
 {
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return;
+    }
     _userParameterRepeatDataList[parameterIndex].IsOverridden = value;
 }
 
 csmBool CubismModel::GetRepeatFlagForParameterRepeat(csmInt32 parameterIndex) const
 {
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return false;
+    }
     return _userParameterRepeatDataList[parameterIndex].IsParameterRepeated;
 }
 
 void CubismModel::SetRepeatFlagForParameterRepeat(csmInt32 parameterIndex, csmBool value)
 {
+    if (parameterIndex < 0 || GetParameterCount() <= parameterIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, parameterIndex, GetParameterCount() - 1);
+        return;
+    }
     _userParameterRepeatDataList[parameterIndex].IsParameterRepeated = value;
 }
 
@@ -951,6 +1185,12 @@ const CubismModelMultiplyAndScreenColor& CubismModel::GetOverrideMultiplyAndScre
 
 csmInt32 CubismModel::GetDrawableCulling(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return 0;
+    }
+
     if (GetOverrideFlagForModelCullings() || GetOverrideFlagForDrawableCullings(drawableIndex))
     {
         return _userDrawableCullings[drawableIndex].IsCulling;
@@ -962,11 +1202,22 @@ csmInt32 CubismModel::GetDrawableCulling(csmInt32 drawableIndex) const
 
 void CubismModel::SetDrawableCulling(csmInt32 drawableIndex, csmInt32 isCulling)
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return;
+    }
     _userDrawableCullings[drawableIndex].IsCulling = isCulling;
 }
 
 csmInt32 CubismModel::GetOffscreenCulling(csmInt32 offscreenIndex) const
 {
+    if (offscreenIndex < 0 || GetOffscreenCount() <= offscreenIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, GetOffscreenCount() - 1);
+        return 0;
+    }
+
     if (GetOverrideFlagForModelCullings() || GetOverrideFlagForOffscreenCullings(offscreenIndex))
     {
         return _userOffscreenCullings[offscreenIndex].IsCulling;
@@ -978,6 +1229,11 @@ csmInt32 CubismModel::GetOffscreenCulling(csmInt32 offscreenIndex) const
 
 void CubismModel::SetOffscreenCulling(csmInt32 offscreenIndex, csmInt32 isCulling)
 {
+    if (offscreenIndex < 0 || GetOffscreenCount() <= offscreenIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, GetOffscreenCount() - 1);
+        return;
+    }
     _userOffscreenCullings[offscreenIndex].IsCulling = isCulling;
 }
 
@@ -993,21 +1249,41 @@ void CubismModel::SetOverrideFlagForModelCullings(csmBool value)
 
 csmBool CubismModel::GetOverrideFlagForDrawableCullings(csmInt32 drawableIndex) const
 {
+    if (drawableIndex < 0 || GetDrawableCount() <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return false;
+    }
     return _userDrawableCullings[drawableIndex].IsOverridden;
 }
 
 void CubismModel::SetOverrideFlagForDrawableCullings(csmUint32 drawableIndex, csmBool value)
 {
+    if (static_cast<csmUint32>(GetDrawableCount()) <= drawableIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, drawableIndex, GetDrawableCount() - 1);
+        return;
+    }
     _userDrawableCullings[drawableIndex].IsOverridden = value;
 }
 
 csmBool CubismModel::GetOverrideFlagForOffscreenCullings(csmInt32 offscreenIndex) const
 {
+    if (offscreenIndex < 0 || GetOffscreenCount() <= offscreenIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, GetOffscreenCount() - 1);
+        return false;
+    }
     return _userOffscreenCullings[offscreenIndex].IsOverridden;
 }
 
 void CubismModel::SetOverrideFlagForOffscreenCullings(csmInt32 offscreenIndex, csmBool value)
 {
+    if (offscreenIndex < 0 || GetOffscreenCount() <= offscreenIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, offscreenIndex, GetOffscreenCount() - 1);
+        return;
+    }
     _userOffscreenCullings[offscreenIndex].IsOverridden = value;
 }
 
@@ -1028,6 +1304,12 @@ void CubismModel::SetModelOpacity(csmFloat32 value)
 
 void CubismModel::GetPartChildDrawObjects(csmInt32 partInfoIndex)
 {
+    if (partInfoIndex < 0 || _partsHierarchy.GetSize() <= partInfoIndex)
+    {
+        Utils::CubismDebug::CheckIndexOutOfRangeError(__func__, partInfoIndex, _partsHierarchy.GetSize() - 1);
+        return;
+    }
+
     if (_partsHierarchy[partInfoIndex].GetChildObjectCount() < 1)
     {
         return;

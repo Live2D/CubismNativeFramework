@@ -7,6 +7,7 @@
 
 #include "csmString.hpp"
 #include <stdarg.h>
+#include <cstring>
 #include "CubismFramework.hpp"
 #include "Utils/CubismDebug.hpp"
 
@@ -50,21 +51,6 @@ csmString::csmString(const csmChar* c)
     _instanceNo = s_totalInstanceNo++;
 }
 
-csmString::csmString(const csmString& s)
-{
-    if (!s.IsEmpty())
-    {
-        Copy(s.GetRawString(), s._length);
-        this->_hashcode = s._hashcode;
-    }
-    else
-    {
-        SetEmpty();
-    }
-
-    _instanceNo = s_totalInstanceNo++;
-}
-
 csmString::csmString(const csmChar* s, csmInt32 length)
 {
     if (length)
@@ -84,6 +70,47 @@ csmString::csmString(const csmChar* c, csmInt32 length, csmBool useptr)
 {
     Initialize(c, length, useptr);
     _instanceNo = s_totalInstanceNo++;
+}
+
+csmString::csmString(const csmString& s)
+{
+    if (!s.IsEmpty())
+    {
+        Copy(s.GetRawString(), s._length);
+        this->_hashcode = s._hashcode;
+    }
+    else
+    {
+        SetEmpty();
+    }
+
+    _instanceNo = s_totalInstanceNo++;
+}
+
+csmString::csmString(csmString&& s) noexcept
+    : _ptr(s._ptr)
+    , _length(s._length)
+    , _hashcode(s._hashcode)
+{
+    std::memcpy(this->_small, s._small, sizeof(this->_small));
+
+    // 移動元を空文字列にしてポインタの所有権を手放させる
+    s.SetEmpty();
+
+    _instanceNo = s_totalInstanceNo++;
+}
+
+csmString::~csmString()
+{
+    if (IsEmpty())
+    {
+        return;
+    }
+
+    if (this->_ptr)
+    {
+        CSM_FREE(this->_ptr);
+    }
 }
 
 void csmString::Initialize(const csmChar* c, csmInt32 length, csmBool usePtr)
@@ -109,19 +136,6 @@ void csmString::Initialize(const csmChar* c, csmInt32 length, csmBool usePtr)
     this->_hashcode = CalcHashcode(this->GetRawString(), this->_length);
 }
 
-csmString::~csmString()
-{
-    if (IsEmpty())
-    {
-        return;
-    }
-
-    if (this->_ptr)
-    {
-        CSM_FREE(this->_ptr);
-    }
-}
-
 void csmString::Clear()
 {
     if (IsEmpty())
@@ -134,21 +148,39 @@ void csmString::Clear()
     SetEmpty();
 }
 
-csmString& csmString::operator=(const csmChar* c)
-{
-    Clear(); //現在のポインタを開放してから処理する
-
-    Copy(c, static_cast<csmInt32>(strlen(c)));
-    this->_hashcode = CalcHashcode(this->GetRawString(), this->_length);
-    return *this;
-}
-
 csmString& csmString::operator=(const csmString& s)
 {
     Clear(); //現在のポインタを開放してから処理する
 
     Copy(s.GetRawString(), s._length);
     this->_hashcode = s._hashcode;
+    return *this;
+}
+
+csmString& csmString::operator=(csmString&& s) noexcept
+{
+    if (this != &s)
+    {
+        Clear(); //現在のポインタを開放してから処理する
+
+        this->_ptr = s._ptr;
+        this->_length = s._length;
+        this->_hashcode = s._hashcode;
+        std::memcpy(this->_small, s._small, sizeof(this->_small));
+
+        // 移動元を空文字列にしてポインタの所有権を手放させる
+        s.SetEmpty();
+    }
+
+    return *this;
+}
+
+csmString& csmString::operator=(const csmChar* c)
+{
+    Clear(); //現在のポインタを開放してから処理する
+
+    Copy(c, static_cast<csmInt32>(strlen(c)));
+    this->_hashcode = CalcHashcode(this->GetRawString(), this->_length);
     return *this;
 }
 
@@ -169,8 +201,8 @@ csmString csmString::operator+(const csmString& s) const
         csmChar* newptr = buffer;
 
         //
-        memcpy(newptr, GetRawString(), sizeof(csmChar) * len1); //nullを含めない
-        memcpy(&newptr[len1], s.GetRawString(), sizeof(csmChar) * (s._length + 1)); //nullを含めて+1
+        std::memcpy(newptr, GetRawString(), sizeof(csmChar) * len1); //nullを含めない
+        std::memcpy(&newptr[len1], s.GetRawString(), sizeof(csmChar) * (s._length + 1)); //nullを含めて+1
 
         csmString ret(newptr, static_cast<csmInt32>(len1 + len2), false);
         return ret;
@@ -187,8 +219,8 @@ csmString csmString::operator+(const csmString& s) const
         }
 
         //
-        memcpy(newptr, GetRawString(), sizeof(csmChar) * len1); //nullを含めない
-        memcpy(&newptr[len1], s.GetRawString(), sizeof(csmChar) * (s._length + 1)); //nullを含めて+1
+        std::memcpy(newptr, GetRawString(), sizeof(csmChar) * len1); //nullを含めない
+        std::memcpy(&newptr[len1], s.GetRawString(), sizeof(csmChar) * (s._length + 1)); //nullを含めて+1
 
         csmString ret(newptr, static_cast<csmInt32>(len1 + len2), true);
         return ret;
@@ -206,8 +238,8 @@ csmString csmString::operator+(const csmChar* c) const
         csmChar* newptr = buffer;
 
         //
-        memcpy(newptr, this->GetRawString(), sizeof(csmChar) * len1); //nullを含めない
-        memcpy(&newptr[len1], c, sizeof(csmChar) * (len2 + 1)); //nullを含めて+1
+        std::memcpy(newptr, this->GetRawString(), sizeof(csmChar) * len1); //nullを含めない
+        std::memcpy(&newptr[len1], c, sizeof(csmChar) * (len2 + 1)); //nullを含めて+1
 
         csmString ret(newptr, static_cast<csmInt32>(len1 + len2), false);
         return ret;
@@ -223,8 +255,8 @@ csmString csmString::operator+(const csmChar* c) const
             return ret;
         }
 
-        memcpy(newptr, this->GetRawString(), sizeof(csmChar) * len1); //nullを含めない
-        memcpy(&newptr[len1], c, sizeof(csmChar) * (len2 + 1)); //nullを含めて+1
+        std::memcpy(newptr, this->GetRawString(), sizeof(csmChar) * len1); //nullを含めない
+        std::memcpy(&newptr[len1], c, sizeof(csmChar) * (len2 + 1)); //nullを含めて+1
 
         csmString ret(newptr, static_cast<csmInt32>(len1 + len2), true);
         return ret;
@@ -241,8 +273,8 @@ csmString& csmString::operator+=(const csmString& s)
         csmChar buffer[SmallLength];
         newptr = buffer;
 
-        memcpy(newptr, this->GetRawString(), len1); //nullを含めない
-        memcpy(&newptr[len1], s.GetRawString(), s._length + 1); //nullを含めて+1
+        std::memcpy(newptr, this->GetRawString(), len1); //nullを含めない
+        std::memcpy(&newptr[len1], s.GetRawString(), s._length + 1); //nullを含めて+1
 
         Clear(); // 現在のポインタを開放してから処理する
         Initialize(newptr, len1 + s._length, false);
@@ -251,8 +283,8 @@ csmString& csmString::operator+=(const csmString& s)
     {
         newptr = static_cast<csmChar*>(CSM_MALLOC(sizeof(csmChar) * (this->_length + s._length + 1)));
 
-        memcpy(newptr, this->GetRawString(), len1); //nullを含めない
-        memcpy(&newptr[len1], s.GetRawString(), s._length + 1); //nullを含めて+1
+        std::memcpy(newptr, this->GetRawString(), len1); //nullを含めない
+        std::memcpy(&newptr[len1], s.GetRawString(), s._length + 1); //nullを含めて+1
 
         Clear(); //現在のポインタを開放してから処理する
         Initialize(newptr, len1 + s._length, true);
@@ -272,8 +304,8 @@ csmString& csmString::operator+=(const csmChar* c)
         csmChar buffer[SmallLength];
         newptr = buffer;
 
-        memcpy(newptr, GetRawString(), len1); //nullを含めない
-        memcpy(&newptr[len1], c, len2 + 1); //nullを含めて+1
+        std::memcpy(newptr, GetRawString(), len1); //nullを含めない
+        std::memcpy(&newptr[len1], c, len2 + 1); //nullを含めて+1
 
         Clear(); //現在のポインタを開放してから処理する
         Initialize(newptr, static_cast<csmInt32>(len1 + len2), false);
@@ -282,8 +314,8 @@ csmString& csmString::operator+=(const csmChar* c)
     {
         newptr = static_cast<csmChar*>(CSM_MALLOC(sizeof(csmChar) * (len1 + len2 + 1)));
 
-        memcpy(newptr, GetRawString(), len1); //nullを含めない
-        memcpy(&newptr[len1], c, len2 + 1); //nullを含めて+1
+        std::memcpy(newptr, GetRawString(), len1); //nullを含めない
+        std::memcpy(&newptr[len1], c, len2 + 1); //nullを含めて+1
 
         Clear(); //現在のポインタを開放してから処理する
         Initialize(newptr, static_cast<csmInt32>(len1 + len2), true);
@@ -356,8 +388,8 @@ csmString& csmString::Append(const csmChar* c, csmInt32 len2)
         csmChar buffer[SmallLength];
         newptr = buffer;
 
-        memcpy(newptr, this->GetRawString(), len1); //nullを含めない
-        memcpy(&newptr[len1], c, len2); //nullを含めて+1
+        std::memcpy(newptr, this->GetRawString(), len1); //nullを含めない
+        std::memcpy(&newptr[len1], c, len2); //nullを含めて+1
 
         Clear(); // 現在のポインタを開放してから処理する
         Initialize(newptr, len1 + len2, false);
@@ -366,8 +398,8 @@ csmString& csmString::Append(const csmChar* c, csmInt32 len2)
     {
         newptr = static_cast<csmChar*>(CSM_MALLOC(sizeof(csmChar) * (len1 + len2 + 1)));
 
-        memcpy(newptr, this->GetRawString(), len1); //nullを含めない
-        memcpy(&newptr[len1], c, len2); //nullを含めて+1
+        std::memcpy(newptr, this->GetRawString(), len1); //nullを含めない
+        std::memcpy(&newptr[len1], c, len2); //nullを含めて+1
 
         Clear(); //現在のポインタを開放してから処理する
         Initialize(newptr, len1 + len2, true);
@@ -385,7 +417,7 @@ csmString& csmString::Append(csmInt32 len2, const csmChar c)
     {
         csmChar buffer[SmallLength];
         newptr = buffer;
-        memcpy(newptr, this->GetRawString(), len1); //nullを含めない
+        std::memcpy(newptr, this->GetRawString(), len1); //nullを含めない
         for (csmInt32 i = len1 + len2 - 1; i >= len1; --i) newptr[i] = c;
 
         Clear(); // 現在のポインタを開放してから処理する
@@ -396,7 +428,7 @@ csmString& csmString::Append(csmInt32 len2, const csmChar c)
         // 必要な長さ∔NULL分1バイトを新規確保
         newptr = static_cast<csmChar*>(CSM_MALLOC(sizeof(csmChar) * (len1 + len2 + 1)));
         // 元々の分をコピー
-        memcpy(newptr, this->GetRawString(), len1); //nullを含めない
+        std::memcpy(newptr, this->GetRawString(), len1); //nullを含めない
         // 新しい箇所をコピー
         for (csmInt32 i = len1 + len2 - 1; i >= len1; --i) newptr[i] = c;
 
@@ -419,14 +451,14 @@ void csmString::Copy(const csmChar* c, csmInt32 length)
     {
         this->_ptr = NULL;
 
-        memcpy(this->_small, c, length);
+        std::memcpy(this->_small, c, length);
         this->_small[length] = 0x0;
     }
     else
     {
         this->_ptr = static_cast<csmChar*>(CSM_MALLOC(sizeof(csmChar) * (length + 1)));
 
-        memcpy(this->_ptr, c, length);
+        std::memcpy(this->_ptr, c, length);
         this->_ptr[length] = 0x0;
     }
 }

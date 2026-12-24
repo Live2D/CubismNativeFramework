@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 
+## [5-r.6] - 2026-12-24
+
+### Changed
+
+* Change mask rectangle calculation to be based on the mask Drawable when HighPrecisionMask is enabled.
+  * Change the masked drawing shaders to clip fragments outside the mask rectangle.
+* Change the character encoding of source files that were inconsistent to UTF-8 with BOM.
+* Change member initialization in constructors to use member initializer lists. by [@munchtoast](https://github.com/Live2D/CubismNativeFramework/pull/61)
+* Change the file name arguments of `CubismPipeline_Vulkan::PipelineResource::CreateGraphicsPipeline` to `const`. by [@munchtoast](https://github.com/Live2D/CubismNativeFramework/pull/61)
+* Rename `CubismShader_Metal::SetSampler` to `SetAnisotropy` and remove the `useDrawable` argument.
+* Change `CubismShader_Metal::CopyTexture` to remove the `renderer` argument.
+
+### Added
+
+* Add a `SetRetinaScaleEnabled` method to `CubismRenderer_Metal` to toggle whether to apply Retina scaling to render textures.
+* Add a `SetRetinaScale` method to `CubismRenderer_Metal` to set the Retina scale value to apply to the render texture.
+* Add the `OnBeforeDeviceReset` method to `CubismRenderer_D3D9` to release the internal render targets before a device reset.
+* Add the `OnBeforeDeviceReset` and `OnAfterDeviceReset` methods to `CubismDeviceInfo_D3D9` to handle the device-shared resources around a device reset.
+* Add the `OnBeforeDeviceReset` and `OnAfterDeviceReset` methods to `CubismShader_D3D9` to handle the shader effect around a device reset.
+
+### Fixed
+
+* Add `override` specifiers and removed redundant `virtual` keywords in the `CubismRenderer_OpenGLES2`.
+* Fix an issue where the `Erase` function in `csmVector.hpp` was not calling the destructor of the element to be deleted.
+* Fix `CubismModel` index-based Setter/Getter methods to validate index range and return safely with an error log instead of crashing on out-of-range access.
+* Fix a crash when drawing models with empty offscreens due to uninitialized members in `CubismClippingContext`.
+* Fix incorrect sampler usage in D3D11 mask shaders where `mainSampler` was used instead of `maskSampler` for mask texture sampling.
+* Fix an issue that the generated random number is the same value every time the application starts.
+* Fix an issue where clipping masks could interfere with each other or disappear when HighPrecisionMask is disabled.
+* Fix a crash in Metal when the first model initialized uses clipping masks only for offscreens.
+* Fix `CubismRenderState_D3D11::SetViewport()` to check the `State_Viewport` validity flag instead of `State_Blend`.
+* Fix incorrect state validity checks in `CubismRenderState_D3D11::SetSampler`, and `CubismRenderState_D3D9::SetViewport` and `CubismRenderState_D3D9::SetColorMask`.
+* Fix an issue where `CubismRenderState_D3D11::Restore` and `CubismRenderState_D3D11::SaveCurrentNativeState` passed the `force` flag as the `anisotropy` argument of `SetSampler`.
+* Fix an issue where `CubismModel::SetParameterValue` assigned to the same variable twice in a single expression.
+* Fix an issue where `memmove`, `memcpy`, and `memset` were used on non-trivial element types, such as classes with a virtual destructor, in `csmVector` and `csmMap`.
+* Fix a redundant assignment to `destinationStage` in `CubismImageVulkan::SetImageLayout`. by [@munchtoast](https://github.com/Live2D/CubismNativeFramework/pull/61)
+* Fix a typo in `ColorBlendMode` in OpenGL.
+* Fix an issue in Metal where anisotropic filtering was also applied when sampling offscreens, mask render targets and blend textures.
+* Fix an issue in D3D9 where masks were drawn shifted by about one pixel.
+* Fix an issue where the edges of clipping masks appeared jagged.
+* Fix an issue in D3D9 where models were not drawn after recovering from a lost device.
+
+
 ## [5-r.5] - 2026-04-02
 
 ### Added
@@ -606,6 +649,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 * Fix invalid expressions of `CubismCdiJson`.
 
 
+[5-r.6]: https://github.com/Live2D/CubismNativeFramework/compare/5-r.5...5-r.6
 [5-r.5]: https://github.com/Live2D/CubismNativeFramework/compare/5-r.5-beta.3.1...5-r.5
 [5-r.5-beta.3.1]: https://github.com/Live2D/CubismNativeFramework/compare/5-r.5-beta.3...5-r.5-beta.3.1
 [5-r.5-beta.3]: https://github.com/Live2D/CubismNativeFramework/compare/5-r.5-beta.2...5-r.5-beta.3

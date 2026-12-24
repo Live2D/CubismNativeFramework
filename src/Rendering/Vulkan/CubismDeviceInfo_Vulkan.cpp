@@ -6,6 +6,7 @@
  */
 
 #include "CubismDeviceInfo_Vulkan.hpp"
+#include <utility>
 #include "Type/csmMap.hpp"
 
 //------------ LIVE2D NAMESPACE ------------
@@ -34,6 +35,12 @@ CubismDeviceInfo_Vulkan::CubismDeviceInfo_Vulkan()
 {
 }
 
+CubismDeviceInfo_Vulkan::CubismDeviceInfo_Vulkan(CubismDeviceInfo_Vulkan&& d) noexcept
+    : _pipeline(std::move(d._pipeline))
+    , _offscreenManager(std::move(d._offscreenManager))
+{
+}
+
 CubismDeviceInfo_Vulkan::~CubismDeviceInfo_Vulkan()
 {
 }
@@ -46,6 +53,17 @@ CubismPipeline_Vulkan* CubismDeviceInfo_Vulkan::GetPipeline()
 CubismOffscreenManager_Vulkan* CubismDeviceInfo_Vulkan::GetOffscreenManager()
 {
     return &_offscreenManager;
+}
+
+CubismDeviceInfo_Vulkan& CubismDeviceInfo_Vulkan::operator=(CubismDeviceInfo_Vulkan&& d) noexcept
+{
+    if (this != &d)
+    {
+        _pipeline = std::move(d._pipeline);
+        _offscreenManager = std::move(d._offscreenManager);
+    }
+
+    return *this;
 }
 
 }}}}

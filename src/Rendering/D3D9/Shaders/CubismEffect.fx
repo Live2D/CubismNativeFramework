@@ -42,14 +42,23 @@ float2 AlignPixel(float2 uv) {
     return uv;
 }
 
+// D3D9 rasterizes at the pixel corner, so shift the position by half a pixel to match the pixel center of other APIs.
+float4 AlignPixelPosition(float4 position) {
+    if (screenSize.x > 0.0f && screenSize.y > 0.0f)
+    {
+        position.x -= position.w / screenSize.x;
+        position.y += position.w / screenSize.y;
+    }
+    return position;
+}
+
 // Setup mask shader
 VS_OUT VertSetupMask(VS_IN In) {
     VS_OUT Out = (VS_OUT)0;
-    Out.position = mul(float4(In.pos, 0.0f, 1.0f), projectMatrix);
+    Out.position = AlignPixelPosition(mul(float4(In.pos, 0.0f, 1.0f), projectMatrix));
     Out.clipPosition = mul(float4(In.pos, 0.0f, 1.0f), projectMatrix);
     Out.uv.x = In.uv.x;
     Out.uv.y = 1.0f - In.uv.y;
-    Out.uv = AlignPixel(Out.uv);
     return Out;
 }
 
@@ -66,21 +75,19 @@ float4 PixelSetupMask(VS_OUT In) : COLOR0 {
 // normal
 VS_OUT VertNormal(VS_IN In) {
     VS_OUT Out = (VS_OUT)0;
-    Out.position = mul(float4(In.pos, 0.0f, 1.0f), projectMatrix);
+    Out.position = AlignPixelPosition(mul(float4(In.pos, 0.0f, 1.0f), projectMatrix));
     Out.uv.x = In.uv.x;
     Out.uv.y = 1.0f - In.uv.y;
-    Out.uv = AlignPixel(Out.uv);
     return Out;
 }
 
 // masked
 VS_OUT VertMasked(VS_IN In) {
     VS_OUT Out = (VS_OUT)0;
-    Out.position = mul(float4(In.pos, 0.0f, 1.0f), projectMatrix);
+    Out.position = AlignPixelPosition(mul(float4(In.pos, 0.0f, 1.0f), projectMatrix));
     Out.clipPosition = mul(float4(In.pos, 0.0f, 1.0f), clipMatrix);
     Out.uv.x = In.uv.x;
     Out.uv.y = 1.0f - In.uv.y;
-    Out.uv = AlignPixel(Out.uv);
     return Out;
 }
 
@@ -115,6 +122,7 @@ float4 PixelMasked(VS_OUT In) : COLOR0{
     maskUv.y = 1.0f + maskUv.y;
     float4 clipMask = (1.0f - tex2D(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color = color * maskVal;
     return color;
 }
@@ -130,6 +138,7 @@ float4 PixelMaskedInverted(VS_OUT In) : COLOR0 {
     maskUv.y = 1.0f + maskUv.y;
     float4 clipMask = (1.0f - tex2D(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color = color * (1.0f - maskVal);
     return color;
 }
@@ -144,6 +153,7 @@ float4 PixelMaskedPremult(VS_OUT In) : COLOR0 {
     maskUv.y = 1.0f + maskUv.y;
     float4 clipMask = (1.0f - tex2D(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color = color * maskVal;
     return color;
 }
@@ -158,6 +168,7 @@ float4 PixelMaskedInvertedPremult(VS_OUT In) : COLOR0 {
     maskUv.y = 1.0f + maskUv.y;
     float4 clipMask = (1.0f - tex2D(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color = color * (1.0f - maskVal);
     return color;
 }

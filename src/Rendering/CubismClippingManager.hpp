@@ -102,6 +102,87 @@ public:
     void CalcClippedTotalBounds(CubismModel& model, T_ClippingContext* clippingContext, CubismRenderer::DrawableObjectType drawableObjectType);
 
     /**
+     * @brief   マスクDrawable群全体を囲む矩形(モデル座標系)を計算し、_allClippedDrawRectを上書きする。<br>
+     *          HighPrecisionMask有効時に区画分けが起きないことを利用し、マスクDrawable基準で<br>
+     *          矩形を求めることでマスク端のチラつきを抑制する。<br>
+     *          更新するのは矩形のみとする。_isUsingの設定は呼び出し側の責務とする。
+     *
+     * @param[in]   model            ->  モデルのインスタンス
+     * @param[in]   clippingContext  ->  クリッピングマスクのコンテキスト
+     * @retval  true    マスクDrawableに有効な頂点があり、矩形を上書きした
+     * @retval  false   マスクDrawableに有効な頂点がなく、矩形を変更しなかった
+     */
+    csmBool CalcMaskDrawableTotalBounds(CubismModel& model, T_ClippingContext* clippingContext);
+
+    /**
+     * @brief   ひとつのdrawableの頂点群を囲む矩形(モデル座標系)のmin/maxを求める
+     *
+     * @param[in]   drawableVertexes     ->  頂点配列
+     * @param[in]   drawableVertexCount  ->  頂点数
+     * @param[out]  minX                 ->  X座標の最小値
+     * @param[out]  minY                 ->  Y座標の最小値
+     * @param[out]  maxX                 ->  X座標の最大値
+     * @param[out]  maxY                 ->  Y座標の最大値
+     * @retval  true    有効な頂点がひとつ以上あった
+     * @retval  false   有効な頂点がなかった
+     */
+    csmBool CalcDrawableVerticesBounds(const csmFloat32* drawableVertexes, csmInt32 drawableVertexCount,
+                                       csmFloat32& minX, csmFloat32& minY, csmFloat32& maxX, csmFloat32& maxY) const;
+
+    /**
+     * @brief   被マスクDrawable群のインデックス列を解決する
+     *
+     * @param[in]   model                           ->  モデルのインスタンス
+     * @param[in]   clippingContext                 ->  クリッピングマスクのコンテキスト
+     * @param[in]   drawableObjectType              ->  処理するオブジェクトタイプ
+     * @param[in]   offscreenChildDrawableIndexList ->  Offscreen時の子Drawable収集用の作業領域
+     * @param[out]  drawableIndices                 ->  被マスクDrawableのインデックス配列
+     * @param[out]  drawableCount                   ->  インデックスの数
+     */
+    void ResolveClippedDrawableIndices(CubismModel& model, T_ClippingContext* clippingContext,
+                                       CubismRenderer::DrawableObjectType drawableObjectType,
+                                       csmVector<csmInt32>& offscreenChildDrawableIndexList,
+                                       const csmInt32*& drawableIndices, csmInt32& drawableCount);
+
+    /**
+     * @brief   Drawableインデックス群全体を囲む矩形(モデル座標系)のmin/maxを求める
+     *
+     * @param[in]   model            ->  モデルのインスタンス
+     * @param[in]   drawableIndices  ->  対象Drawableのインデックス配列
+     * @param[in]   drawableCount    ->  インデックスの数
+     * @param[out]  minX             ->  X座標の最小値
+     * @param[out]  minY             ->  Y座標の最小値
+     * @param[out]  maxX             ->  X座標の最大値
+     * @param[out]  maxY             ->  Y座標の最大値
+     * @retval  true    有効な頂点がひとつ以上あった
+     * @retval  false   有効な頂点がなかった
+     */
+    csmBool AccumulateDrawableIndicesBounds(CubismModel& model, const csmInt32* drawableIndices, csmInt32 drawableCount,
+                                            csmFloat32& minX, csmFloat32& minY, csmFloat32& maxX, csmFloat32& maxY) const;
+
+    /**
+     * @brief   Drawableインデックス群に有効な頂点を持つDrawableがひとつでもあるかを判定する
+     *
+     * @param[in]   model            ->  モデルのインスタンス
+     * @param[in]   drawableIndices  ->  対象Drawableのインデックス配列
+     * @param[in]   drawableCount    ->  インデックスの数
+     * @retval  true    有効な頂点を持つDrawableがひとつ以上あった
+     * @retval  false   ひとつもなかった
+     */
+    csmBool HasAnyValidDrawableVertices(CubismModel& model, const csmInt32* drawableIndices, csmInt32 drawableCount) const;
+
+    /**
+     * @brief   min/maxから矩形(モデル座標系)を求めてrectに設定する
+     *
+     * @param[out]  rect  ->  設定先の矩形
+     * @param[in]   minX  ->  X座標の最小値
+     * @param[in]   minY  ->  Y座標の最小値
+     * @param[in]   maxX  ->  X座標の最大値
+     * @param[in]   maxY  ->  Y座標の最大値
+     */
+    void ApplyBoundsToRect(csmRectF* rect, csmFloat32 minX, csmFloat32 minY, csmFloat32 maxX, csmFloat32 maxY) const;
+
+    /**
      * @brief   offscreenに紐づいているpartの子のdrawableを格納先に格納する
      *
      * @param[in]   model                    ->  モデルのインスタンス

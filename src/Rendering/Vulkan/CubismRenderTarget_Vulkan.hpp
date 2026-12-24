@@ -50,11 +50,13 @@ public:
      *  @param[in]  displayBufferHeight    -> オフスクリーンの縦幅
      *  @param[in]  surfaceFormat          -> サーフェスフォーマット
      *  @param[in]  depthFormat            -> 深度フォーマット
+     *  @param[in]  filter                 -> カラーバッファをサンプリングする際の縮小・拡大フィルター
      */
     void CreateRenderTarget(
         VkDevice device, VkPhysicalDevice physicalDevice,
         csmUint32 displayBufferWidth, csmUint32 displayBufferHeight,
-        VkFormat surfaceFormat, VkFormat depthFormat
+        VkFormat surfaceFormat, VkFormat depthFormat,
+        VkFilter filter = VK_FILTER_NEAREST
     );
 
     /**

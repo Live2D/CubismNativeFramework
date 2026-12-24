@@ -123,6 +123,20 @@ public:
     CubismShader_D3D11();
 
     /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   s   ->  CubismShader_D3D11のインスタンス
+     */
+    CubismShader_D3D11(const CubismShader_D3D11& s) = delete;
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   s   ->  CubismShader_D3D11のインスタンス
+     */
+    CubismShader_D3D11(CubismShader_D3D11&& s) noexcept;
+
+    /**
     * @brief   privateなデストラクタ
     */
     virtual ~CubismShader_D3D11();
@@ -157,6 +171,24 @@ public:
      * @param[in]   context      コンテキスト
      */
     void BindShader(ID3D11DeviceContext* context);
+
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   s   ->  CubismShader_D3D11のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismShader_D3D11& operator=(const CubismShader_D3D11& s) = delete;
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   s   ->  CubismShader_D3D11のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismShader_D3D11& operator=(CubismShader_D3D11&& s) noexcept;
 
 private:
     /**

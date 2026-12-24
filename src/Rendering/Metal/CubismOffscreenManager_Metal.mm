@@ -6,11 +6,17 @@
  */
 
 #include "CubismOffscreenManager_Metal.hpp"
+#include <utility>
 
 //------------ LIVE2D NAMESPACE ------------
 namespace Live2D { namespace Cubism { namespace Framework { namespace Rendering {
 
 CubismOffscreenManager_Metal::CubismOffscreenManager_Metal()
+{
+}
+
+CubismOffscreenManager_Metal::CubismOffscreenManager_Metal(CubismOffscreenManager_Metal&& m) noexcept
+    : ICubismOffscreenManager<CubismRenderTarget_Metal>(std::move(m))
 {
 }
 
@@ -41,6 +47,13 @@ CubismRenderTarget_Metal* CubismOffscreenManager_Metal::GetOffscreenRenderTarget
     offscreenRenderTarget->SetMTLPixelFormat(MTLPixelFormatBGRA8Unorm);
     offscreenRenderTarget->CreateRenderTarget(device, width, height);
     return offscreenRenderTarget;
+}
+
+CubismOffscreenManager_Metal& CubismOffscreenManager_Metal::operator=(CubismOffscreenManager_Metal&& m) noexcept
+{
+    ICubismOffscreenManager<CubismRenderTarget_Metal>::operator=(std::move(m));
+
+    return *this;
 }
 
 }}}}

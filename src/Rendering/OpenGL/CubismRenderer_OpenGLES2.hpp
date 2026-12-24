@@ -448,12 +448,12 @@ private:
     /**
      * @brief   モデル描画直前のオフスクリーン設定
      */
-    virtual void BeforeDrawModelRenderTarget();
+    void BeforeDrawModelRenderTarget() override;
 
     /**
      * @brief   モデル描画後のオフスクリーン設定
      */
-    virtual void AfterDrawModelRenderTarget();
+    void AfterDrawModelRenderTarget() override;
 
     /**
      * @brief   マスクテクスチャに描画するクリッピングコンテキストをセットする。
