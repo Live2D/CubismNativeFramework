@@ -27,6 +27,20 @@ public:
     CubismOffscreenManager_Vulkan();
 
     /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   m   ->  CubismOffscreenManager_Vulkanのインスタンス
+     */
+    CubismOffscreenManager_Vulkan(const CubismOffscreenManager_Vulkan& m) = delete;
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   m   ->  CubismOffscreenManager_Vulkanのインスタンス
+     */
+    CubismOffscreenManager_Vulkan(CubismOffscreenManager_Vulkan&& m) noexcept;
+
+    /**
      * @brief   デストラクタ
      */
     ~CubismOffscreenManager_Vulkan();
@@ -49,6 +63,23 @@ public:
         VkFormat surfaceFormat, VkFormat depthFormat
     );
 
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   m   ->  CubismOffscreenManager_Vulkanのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismOffscreenManager_Vulkan& operator=(const CubismOffscreenManager_Vulkan& m) = delete;
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   m   ->  CubismOffscreenManager_Vulkanのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismOffscreenManager_Vulkan& operator=(CubismOffscreenManager_Vulkan&& m) noexcept;
 };
 
 }}}}

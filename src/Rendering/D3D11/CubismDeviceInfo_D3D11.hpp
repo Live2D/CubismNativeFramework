@@ -47,6 +47,20 @@ public:
     CubismDeviceInfo_D3D11();
 
     /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_D3D11のインスタンス
+     */
+    CubismDeviceInfo_D3D11(const CubismDeviceInfo_D3D11& d) = delete;
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_D3D11のインスタンス
+     */
+    CubismDeviceInfo_D3D11(CubismDeviceInfo_D3D11&& d) noexcept;
+
+    /**
      * @brief   デストラクタ
      */
     ~CubismDeviceInfo_D3D11();
@@ -71,6 +85,24 @@ public:
      * @return オフスクリーンマネージャーを返す
      */
     CubismOffscreenManager_D3D11* GetOffscreenManager();
+
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_D3D11のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismDeviceInfo_D3D11& operator=(const CubismDeviceInfo_D3D11& d) = delete;
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   d   ->  CubismDeviceInfo_D3D11のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismDeviceInfo_D3D11& operator=(CubismDeviceInfo_D3D11&& d) noexcept;
 
 private:
     CubismShader_D3D11 _shader; ///< シェーダー

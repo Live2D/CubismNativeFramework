@@ -379,8 +379,9 @@ ColorInfo GetMaskedColorInfo(VS_OUT In) {
     color.source = texColor * baseColor;
     float2 maskUv = In.clipPosition.xy / In.clipPosition.w;
     maskUv.y = 1.0f + maskUv.y;
-    float4 clipMask = (1.0f - maskTexture.Sample(mainSampler, maskUv)) * channelFlag;
+    float4 clipMask = (1.0f - maskTexture.Sample(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color.source = float4(color.source.rgb, color.source.a * maskVal);
     color.destination = ConvertPremultipliedToStraight(blendTexture.Sample(blendSampler, In.blendUv));
     return color;
@@ -395,8 +396,9 @@ ColorInfo GetMaskedInvertedColorInfo(VS_OUT In) {
     color.source = texColor * baseColor;
     float2 maskUv = In.clipPosition.xy / In.clipPosition.w;
     maskUv.y = 1.0f + maskUv.y;
-    float4 clipMask = (1.0f - maskTexture.Sample(mainSampler, maskUv)) * channelFlag;
+    float4 clipMask = (1.0f - maskTexture.Sample(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color.source = float4(color.source.rgb, color.source.a * (1.0f - maskVal));
     color.destination = ConvertPremultipliedToStraight(blendTexture.Sample(blendSampler, In.blendUv));
     return color;
@@ -411,8 +413,9 @@ ColorInfo GetMaskedPremultColorInfo(VS_OUT In) {
     color.source = ConvertPremultipliedToStraight(texColor * baseColor);
     float2 maskUv = In.clipPosition.xy / In.clipPosition.w;
     maskUv.y = 1.0f + maskUv.y;
-    float4 clipMask = (1.0f - maskTexture.Sample(mainSampler, maskUv)) * channelFlag;
+    float4 clipMask = (1.0f - maskTexture.Sample(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color.source = float4(color.source.rgb, color.source.a * maskVal);
     color.destination = ConvertPremultipliedToStraight(blendTexture.Sample(blendSampler, In.blendUv));
     return color;
@@ -427,8 +430,9 @@ ColorInfo GetMaskedInvertedPremultColorInfo(VS_OUT In) {
     color.source = ConvertPremultipliedToStraight(texColor * baseColor);
     float2 maskUv = In.clipPosition.xy / In.clipPosition.w;
     maskUv.y = 1.0f + maskUv.y;
-    float4 clipMask = (1.0f - maskTexture.Sample(mainSampler, maskUv)) * channelFlag;
+    float4 clipMask = (1.0f - maskTexture.Sample(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color.source = float4(color.source.rgb, color.source.a * (1.0f - maskVal));
     color.destination = ConvertPremultipliedToStraight(blendTexture.Sample(blendSampler, In.blendUv));
     return color;

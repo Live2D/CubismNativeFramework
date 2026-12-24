@@ -19,8 +19,8 @@ struct ColorInfo {
 // copy shader
 VS_OUT VertCopy(VS_IN In) {
     VS_OUT Out = (VS_OUT)0;
-    Out.position = mul(float4(In.pos, 0.0f, 1.0f), projectMatrix);
-    Out.uv = AlignPixel(In.uv);
+    Out.position = AlignPixelPosition(mul(float4(In.pos, 0.0f, 1.0f), projectMatrix));
+    Out.uv = In.uv;
     return Out;
 }
 
@@ -389,6 +389,7 @@ ColorInfo GetMaskedColorInfo(VS_OUT In) {
     maskUv.y = 1.0f + maskUv.y;
     float4 clipMask = (1.0f - tex2D(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color.source = float4(color.source.rgb, color.source.a * maskVal);
     color.destination = ConvertPremultipliedToStraight(tex2D(blendSampler, In.blendUv));
     return color;
@@ -405,6 +406,7 @@ ColorInfo GetMaskedInvertedColorInfo(VS_OUT In) {
     maskUv.y = 1.0f + maskUv.y;
     float4 clipMask = (1.0f - tex2D(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color.source = float4(color.source.rgb, color.source.a * (1.0f - maskVal));
     color.destination = ConvertPremultipliedToStraight(tex2D(blendSampler, In.blendUv));
     return color;
@@ -421,6 +423,7 @@ ColorInfo GetMaskedPremultColorInfo(VS_OUT In) {
     maskUv.y = 1.0f + maskUv.y;
     float4 clipMask = (1.0f - tex2D(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color.source = float4(color.source.rgb, color.source.a * maskVal);
     color.destination = ConvertPremultipliedToStraight(tex2D(blendSampler, In.blendUv));
     return color;
@@ -437,6 +440,7 @@ ColorInfo GetMaskedInvertedPremultColorInfo(VS_OUT In) {
     maskUv.y = 1.0f + maskUv.y;
     float4 clipMask = (1.0f - tex2D(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color.source = float4(color.source.rgb, color.source.a * (1.0f - maskVal));
     color.destination = ConvertPremultipliedToStraight(tex2D(blendSampler, In.blendUv));
     return color;

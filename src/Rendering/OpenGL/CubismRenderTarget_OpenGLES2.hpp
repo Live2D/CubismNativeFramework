@@ -94,8 +94,9 @@ public:
      *  @param  displayBufferWidth     作成するバッファ幅
      *  @param  displayBufferHeight    作成するバッファ高さ
      *  @param  colorBuffer            0以外の場合、ピクセル格納領域としてcolorBufferを使用する
+     *  @param  filter                 生成するテクスチャの縮小・拡大フィルター（colorBufferを指定した場合は適用されない）
      */
-    csmBool CreateRenderTarget(csmUint32 displayBufferWidth, csmUint32 displayBufferHeight, GLuint colorBuffer = 0);
+    csmBool CreateRenderTarget(csmUint32 displayBufferWidth, csmUint32 displayBufferHeight, GLuint colorBuffer = 0, GLint filter = GL_NEAREST);
 
     /**
      * @brief   CubismRenderTargetの削除

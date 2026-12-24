@@ -6,6 +6,7 @@
  */
 
 #include "CubismDeviceInfo_D3D11.hpp"
+#include <utility>
 #include "Type/csmMap.hpp"
 
 //------------ LIVE2D NAMESPACE ------------
@@ -41,6 +42,14 @@ CubismDeviceInfo_D3D11::CubismDeviceInfo_D3D11()
 {
 }
 
+CubismDeviceInfo_D3D11::CubismDeviceInfo_D3D11(CubismDeviceInfo_D3D11&& d) noexcept
+    : _shader(std::move(d._shader))
+    , _renderState(d._renderState)
+    , _offscreenManager(std::move(d._offscreenManager))
+{
+    d._renderState = nullptr;
+}
+
 CubismDeviceInfo_D3D11::~CubismDeviceInfo_D3D11()
 {
     CSM_DELETE_SELF(CubismRenderState_D3D11, _renderState);
@@ -59,6 +68,23 @@ CubismRenderState_D3D11* CubismDeviceInfo_D3D11::GetRenderState()
 CubismOffscreenManager_D3D11* CubismDeviceInfo_D3D11::GetOffscreenManager()
 {
     return &_offscreenManager;
+}
+
+CubismDeviceInfo_D3D11& CubismDeviceInfo_D3D11::operator=(CubismDeviceInfo_D3D11&& d) noexcept
+{
+    if (this != &d)
+    {
+        // 現在のレンダーステートを解放してから処理する
+        CSM_DELETE_SELF(CubismRenderState_D3D11, _renderState);
+
+        _shader = std::move(d._shader);
+        _renderState = d._renderState;
+        _offscreenManager = std::move(d._offscreenManager);
+
+        d._renderState = nullptr;
+    }
+
+    return *this;
 }
 
 }}}}

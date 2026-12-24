@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <cstring>
+#include <utility>
 #include "csmString.hpp"
 #include "CubismFramework.hpp"
 #include "Utils/CubismDebug.hpp"
@@ -42,6 +44,20 @@ public:
      *
      */
     csmVector(csmInt32 initialCapacity, csmBool zeroClear = false);
+
+    /**
+     * @brief   コピーコンストラクタ
+     *
+     * @param[in]   c   ->  csmVector<T>のインスタンス
+     */
+    csmVector(const csmVector& c);
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   c   ->  csmVector<T>のインスタンス
+     */
+    csmVector(csmVector&& c) noexcept;
 
     /**
      * @brief   デストラクタ
@@ -169,16 +185,7 @@ public:
      * @retval      true    ->  削除実行
      * @retval      false   ->  削除範囲外
      */
-    csmBool Remove(csmInt32 index)
-    {
-        if (index < 0 || _size <= index) return false; // 削除範囲外
-        _ptr[index].~T();
-
-        // 削除(メモリをシフトする)、最後の一つを削除する場合はmove不要
-        if (index < _size - 1) memmove(&(_ptr[index]), &(_ptr[index + 1]), sizeof(T) * (_size - index - 1));
-        --_size;
-        return true;
-    }
+    csmBool Remove(csmInt32 index);
 
     /**
      * @brief   一番最初の要素を返す
@@ -467,12 +474,11 @@ public:
      */
     const iterator Erase(const iterator& ite)
     {
-        csmInt32 index = ite._index;
-        if (index < 0 || _size <= index) return ite; // 削除範囲外
-
-        // 削除(メモリをシフトする)、最後の一つを削除する場合はmove不要
-        if (index < _size - 1) memmove(&(_ptr[index]), &(_ptr[index + 1]), sizeof(T) * (_size - index - 1));
-        --_size;
+        const csmInt32 index = ite._index;
+        if (!Remove(index))
+        {
+            return ite; // 削除範囲外
+        }
 
         iterator ite2(this, index); // 終了
         return ite2;
@@ -486,13 +492,11 @@ public:
      */
     const const_iterator Erase(const const_iterator& ite)
     {
-        csmInt32 index = ite._index;
-        if (index < 0 || _size <= index) return ite; // 削除範囲外
-
-        // 削除(メモリをシフトする)、最後の一つを削除する場合はmove不要
-        if (index < _size - 1) memmove(&(_ptr[index]), &(_ptr[index + 1]), sizeof(T) * (_size - index - 1));
-
-        --_size;
+        const csmInt32 index = ite._index;
+        if (!Remove(index))
+        {
+            return ite; // 削除範囲外
+        }
 
         const_iterator ite2(this, index); // 終了
         return ite2;
@@ -509,17 +513,7 @@ public:
     }
 
     /**
-     * @brief   コピーコンストラクタ
-     *
-     * @param[in]   c   ->  csmVector<T>のインスタンス
-     */
-    csmVector(const csmVector& c)
-    {
-        Copy(c);
-    }
-
-    /**
-     * @brief   コピーコンストラクタ
+     * @brief   コピー代入演算子
      *
      * @param[in]   c   ->  csmVector<T>のインスタンス
      */
@@ -529,6 +523,28 @@ public:
         {
             Clear();
             Copy(c);
+        }
+
+        return *this;
+    }
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   c   ->  csmVector<T>のインスタンス
+     */
+    csmVector& operator=(csmVector&& c) noexcept
+    {
+        if (this != &c)
+        {
+            Clear();
+
+            _ptr = c._ptr;
+            c._ptr = nullptr;
+            _size = c._size;
+            c._size = 0;
+            _capacity = c._capacity;
+            c._capacity = 0;
         }
 
         return *this;
@@ -586,18 +602,37 @@ csmVector<T>::csmVector(csmInt32 initialCapacity, csmBool zeroClear)
     }
     else
     {
-        _ptr = static_cast<T *>(CSM_MALLOC(sizeof(T) * initialCapacity)); // ここだけ calloc により、確保したバイトを0で埋める
+        void* const buffer = CSM_MALLOC(sizeof(T) * initialCapacity);
 
-        CSM_ASSERT(_ptr != NULL);
+        CSM_ASSERT(buffer != NULL);
 
         if (zeroClear)
         {
-            memset(_ptr, 0, sizeof(T) * initialCapacity);
+            // ここだけ calloc により、確保したバイトを0で埋める
+            std::memset(buffer, 0, sizeof(T) * initialCapacity);
         }
 
+        _ptr = static_cast<T*>(buffer);
         _capacity = initialCapacity;
         _size = 0;
     }
+}
+
+template<class T>
+csmVector<T>::csmVector(const csmVector& c)
+{
+    Copy(c);
+}
+
+template<class T>
+csmVector<T>::csmVector(csmVector&& c) noexcept
+    : _ptr(c._ptr)
+    , _size(c._size)
+    , _capacity(c._capacity)
+{
+    c._ptr = nullptr;
+    c._size = 0;
+    c._capacity = 0;
 }
 
 template<class T>
@@ -648,7 +683,7 @@ void csmVector<T>::PrepareCapacity(csmInt32 newSize)
 
             for (csmInt32 i = 0; i < _size; i++)
             {
-                CSM_PLACEMENT_NEW(&tmp[i]) T(_ptr[i]);
+                CSM_PLACEMENT_NEW(&tmp[i]) T(std::move(_ptr[i]));
             }
             Clear();
 
@@ -763,10 +798,15 @@ void csmVector<T>::Insert(iterator position, iterator begin, iterator end, csmBo
 
     PrepareCapacity(_size + addcount);
 
+    // 挿入元が自分自身の場合、挿入位置以降の要素はシフト後の位置から読む
+    const csmInt32 shiftedOffset = (begin._vector == this) ? addcount : 0;
+    const csmInt32 shiftStart = dst_si;
+
     // 挿入用に既存データをシフトして隙間を作る
-    if (_size - dst_si > 0)
+    for (csmInt32 i = _size - 1; dst_si <= i; --i)
     {
-        memmove(&(_ptr[dst_si + addcount]), &(_ptr[dst_si]), sizeof(T) * (_size - dst_si));
+        CSM_PLACEMENT_NEW(&_ptr[i + addcount]) T(std::move(_ptr[i]));
+        _ptr[i].~T();
     }
 
     // placement new 指定のアドレスに、実体を生成する
@@ -774,18 +814,37 @@ void csmVector<T>::Insert(iterator position, iterator begin, iterator end, csmBo
     {
         for (csmInt32 i = src_si; i < src_ei; i++, dst_si++)
         {
-            CSM_PLACEMENT_NEW(&_ptr[dst_si]) T(begin._vector->_ptr[i]);
+            CSM_PLACEMENT_NEW(&_ptr[dst_si]) T(begin._vector->_ptr[(shiftStart <= i) ? i + shiftedOffset : i]);
         }
     }
     else
     {
         for (csmInt32 i = src_si; i < src_ei; i++, dst_si++)
         {
-            _ptr[dst_si] = begin._vector->_ptr[i];
+            _ptr[dst_si] = begin._vector->_ptr[(shiftStart <= i) ? i + shiftedOffset : i];
         }
     }
 
     this->_size = _size + addcount;
+}
+
+template<class T>
+csmBool csmVector<T>::Remove(csmInt32 index)
+{
+    if (index < 0 || _size <= index)
+    {
+        return false; // 削除範囲外
+    }
+
+    // 削除位置を詰める処理
+    for (csmInt32 i = index; i < _size - 1; ++i)
+    {
+        _ptr[i] = std::move(_ptr[i + 1]);
+    }
+    _ptr[_size - 1].~T();
+
+    --_size;
+    return true;
 }
 }}}
 

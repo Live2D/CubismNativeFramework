@@ -183,8 +183,37 @@ void CubismClippingManager<T_ClippingContext, T_RenderTarget>::SetupMatrixForHig
         // １つのクリッピングマスクに関して
         T_ClippingContext* cc = _clippingContextListForMask[clipIndex];
 
-        // このクリップを利用する描画オブジェクト群全体を囲む矩形を計算
-        CalcClippedTotalBounds(model, cc, drawableObjectType);
+        // 被マスクDrawable群のインデックス列を解決する
+        csmVector<csmInt32> clippedOffscreenChildDrawableIndexList;
+        const csmInt32* clippedDrawableIndices = NULL;
+        csmInt32 clippedDrawableCount = 0;
+        ResolveClippedDrawableIndices(model, cc, drawableObjectType,
+            clippedOffscreenChildDrawableIndexList, clippedDrawableIndices, clippedDrawableCount);
+
+        // HighPrecisionMaskは区画分けが起きないため、マスクDrawable基準で矩形を求める
+        if (CalcMaskDrawableTotalBounds(model, cc))
+        {
+            // 矩形はマスクDrawable基準で確定済み。_isUsingは被マスクDrawableの有無で決める
+            cc->_isUsing = HasAnyValidDrawableVertices(model, clippedDrawableIndices, clippedDrawableCount);
+        }
+        else
+        {
+            // マスクDrawableが空の場合は被マスクDrawable基準の矩形へフォールバックする
+            csmFloat32 minX, minY, maxX, maxY;
+            if (AccumulateDrawableIndicesBounds(model, clippedDrawableIndices, clippedDrawableCount, minX, minY, maxX, maxY))
+            {
+                cc->_isUsing = true;
+                ApplyBoundsToRect(cc->_allClippedDrawRect, minX, minY, maxX, maxY);
+            }
+            else
+            {
+                cc->_isUsing = false;
+                cc->_allClippedDrawRect->X = 0.0f;
+                cc->_allClippedDrawRect->Y = 0.0f;
+                cc->_allClippedDrawRect->Width = 0.0f;
+                cc->_allClippedDrawRect->Height = 0.0f;
+            }
+        }
 
         if (cc->_isUsing)
         {
@@ -344,6 +373,19 @@ void CubismClippingManager<T_ClippingContext, T_RenderTarget>::SetupLayoutBounds
 
     // RGBAそれぞれのチャンネルを用意していく(0:R , 1:G , 2:B, 3:A, )
     csmInt32 curClipIndex = 0; //順番に設定していく
+    const csmInt32 listSize = static_cast<csmInt32>(_clippingContextListForMask.GetSize());
+
+    const auto nextUsingContext = [&]() -> T_ClippingContext*
+    {
+        while (curClipIndex < listSize && !_clippingContextListForMask[curClipIndex]->_isUsing)
+        {
+            ++curClipIndex;
+        }
+        // usingClipCount は _isUsing == true の個数としてカウント済みで、
+        // 本関数はその回数しか取得しないため必ず見つかる
+        CSM_ASSERT(curClipIndex < listSize);
+        return _clippingContextListForMask[curClipIndex++];
+    };
 
     for (csmInt32 renderTextureIndex = 0; renderTextureIndex < _renderTextureCount; ++renderTextureIndex)
     {
@@ -372,7 +414,7 @@ void CubismClippingManager<T_ClippingContext, T_RenderTarget>::SetupLayoutBounds
             else if (layoutCount == 1)
             {
                 //全てをそのまま使う
-                T_ClippingContext* cc = _clippingContextListForMask[curClipIndex++];
+                T_ClippingContext* cc = nextUsingContext();
                 cc->_layoutChannelIndex = channelIndex;
                 cc->_layoutBounds->X = 0.0f;
                 cc->_layoutBounds->Y = 0.0f;
@@ -386,7 +428,7 @@ void CubismClippingManager<T_ClippingContext, T_RenderTarget>::SetupLayoutBounds
                 {
                     const csmInt32 xpos = i % 2;
 
-                    T_ClippingContext* cc = _clippingContextListForMask[curClipIndex++];
+                    T_ClippingContext* cc = nextUsingContext();
                     cc->_layoutChannelIndex = channelIndex;
 
                     cc->_layoutBounds->X = xpos * 0.5f;
@@ -405,7 +447,7 @@ void CubismClippingManager<T_ClippingContext, T_RenderTarget>::SetupLayoutBounds
                     const csmInt32 xpos = i % 2;
                     const csmInt32 ypos = i / 2;
 
-                    T_ClippingContext* cc = _clippingContextListForMask[curClipIndex++];
+                    T_ClippingContext* cc = nextUsingContext();
                     cc->_layoutChannelIndex = channelIndex;
 
                     cc->_layoutBounds->X = xpos * 0.5f;
@@ -423,7 +465,7 @@ void CubismClippingManager<T_ClippingContext, T_RenderTarget>::SetupLayoutBounds
                     const csmInt32 xpos = i % 3;
                     const csmInt32 ypos = i / 3;
 
-                    T_ClippingContext* cc = _clippingContextListForMask[curClipIndex++];
+                    T_ClippingContext* cc = nextUsingContext();
                     cc->_layoutChannelIndex = channelIndex;
 
                     cc->_layoutBounds->X = xpos / 3.0f;
@@ -449,7 +491,7 @@ void CubismClippingManager<T_ClippingContext, T_RenderTarget>::SetupLayoutBounds
                 // もちろん描画結果はろくなことにならない
                 for (csmInt32 i = 0; i < layoutCount; ++i)
                 {
-                    T_ClippingContext* cc = _clippingContextListForMask[curClipIndex++];
+                    T_ClippingContext* cc = nextUsingContext();
                     cc->_layoutChannelIndex = 0;
                     cc->_layoutBounds->X = 0.0f;
                     cc->_layoutBounds->Y = 0.0f;
@@ -463,132 +505,185 @@ void CubismClippingManager<T_ClippingContext, T_RenderTarget>::SetupLayoutBounds
 }
 
 template <class T_ClippingContext, class T_RenderTarget>
-void CubismClippingManager<T_ClippingContext, T_RenderTarget>::CalcClippedTotalBounds(CubismModel& model, T_ClippingContext* clippingContext, CubismRenderer::DrawableObjectType drawableObjectType)
+csmBool CubismClippingManager<T_ClippingContext, T_RenderTarget>::CalcDrawableVerticesBounds(const csmFloat32* drawableVertexes, csmInt32 drawableVertexCount,
+    csmFloat32& minX, csmFloat32& minY, csmFloat32& maxX, csmFloat32& maxY) const
 {
-    // 被クリッピングマスク（マスクされる描画オブジェクト）の全体の矩形
-    csmFloat32 clippedDrawTotalMinX = FLT_MAX, clippedDrawTotalMinY = FLT_MAX;
-    csmFloat32 clippedDrawTotalMaxX = -FLT_MAX, clippedDrawTotalMaxY = -FLT_MAX;
+    minX = FLT_MAX;
+    minY = FLT_MAX;
+    maxX = -FLT_MAX;
+    maxY = -FLT_MAX;
 
-    // このマスクが実際に必要か判定する
-    // このクリッピングを利用する「描画オブジェクト」がひとつでも使用可能であればマスクを生成する必要がある
+    csmInt32 loop = drawableVertexCount * Constant::VertexStep;
+    for (csmInt32 pi = Constant::VertexOffset; pi < loop; pi += Constant::VertexStep)
+    {
+        csmFloat32 x = drawableVertexes[pi];
+        csmFloat32 y = drawableVertexes[pi + 1];
+        if (x < minX)
+        {
+            minX = x;
+        }
+        if (x > maxX)
+        {
+            maxX = x;
+        }
+        if (y < minY)
+        {
+            minY = y;
+        }
+        if (y > maxY)
+        {
+            maxY = y;
+        }
+    }
 
-    csmInt32 clippedDrawCount = 0;
-    csmVector<csmInt32> clippedOffscreenChildDrawableIndexList;
+    // 有効な点がひとつも取れなかった場合はminXがFLT_MAXのまま
+    return minX != FLT_MAX;
+}
+
+template <class T_ClippingContext, class T_RenderTarget>
+void CubismClippingManager<T_ClippingContext, T_RenderTarget>::ResolveClippedDrawableIndices(CubismModel& model, T_ClippingContext* clippingContext,
+    CubismRenderer::DrawableObjectType drawableObjectType, csmVector<csmInt32>& offscreenChildDrawableIndexList,
+    const csmInt32*& drawableIndices, csmInt32& drawableCount)
+{
     switch (drawableObjectType)
     {
     case CubismRenderer::DrawableObjectType_Drawable:
     default:
-        clippedDrawCount = clippingContext->_clippedDrawableIndexList->GetSize();
+        drawableIndices = clippingContext->_clippedDrawableIndexList->GetPtr();
+        drawableCount = clippingContext->_clippedDrawableIndexList->GetSize();
         break;
     case CubismRenderer::DrawableObjectType_Offscreen:
     {
-        const csmInt32 clippedOffscreenCount = clippingContext->_clippedOffscreenIndexList->GetSize();
+        offscreenChildDrawableIndexList.Clear();
 
+        const csmInt32 clippedOffscreenCount = clippingContext->_clippedOffscreenIndexList->GetSize();
         for (csmInt32 clippedOffscreenIndex = 0; clippedOffscreenIndex < clippedOffscreenCount; ++clippedOffscreenIndex)
         {
-            // マスクを使用する描画オブジェクトの描画される矩形を求める
             const csmInt32 offscreenIndex = (*clippingContext->_clippedOffscreenIndexList)[clippedOffscreenIndex];
-
-            CollectOffscreenChildDrawableIndexList(model, offscreenIndex, clippedOffscreenChildDrawableIndexList);
+            CollectOffscreenChildDrawableIndexList(model, offscreenIndex, offscreenChildDrawableIndexList);
         }
 
-        clippedDrawCount = clippedOffscreenChildDrawableIndexList.GetSize();
+        drawableIndices = offscreenChildDrawableIndexList.GetPtr();
+        drawableCount = offscreenChildDrawableIndexList.GetSize();
     }
         break;
     }
+}
 
-    for (csmInt32 clippedObjectIndex = 0; clippedObjectIndex < clippedDrawCount; ++clippedObjectIndex)
+template <class T_ClippingContext, class T_RenderTarget>
+csmBool CubismClippingManager<T_ClippingContext, T_RenderTarget>::AccumulateDrawableIndicesBounds(CubismModel& model, const csmInt32* drawableIndices, csmInt32 drawableCount,
+    csmFloat32& minX, csmFloat32& minY, csmFloat32& maxX, csmFloat32& maxY) const
+{
+    minX = FLT_MAX;
+    minY = FLT_MAX;
+    maxX = -FLT_MAX;
+    maxY = -FLT_MAX;
+
+    for (csmInt32 i = 0; i < drawableCount; ++i)
     {
-        // マスクを使用する描画オブジェクトの描画される矩形を求める
-        csmInt32 drawableVertexCount = 0;
-        const csmFloat32* drawableVertexes = nullptr;
-        switch (drawableObjectType)
-        {
-        case CubismRenderer::DrawableObjectType_Drawable:
-        default:
-        {
-            const csmInt32 drawableIndex = (*clippingContext->_clippedDrawableIndexList)[clippedObjectIndex];
-            drawableVertexCount = model.GetDrawableVertexCount(drawableIndex);
-            drawableVertexes = model.GetDrawableVertices(drawableIndex);
-        }
-            break;
-        case CubismRenderer::DrawableObjectType_Offscreen:
-        {
-            drawableVertexCount = model.GetDrawableVertexCount(clippedOffscreenChildDrawableIndexList[clippedObjectIndex]);
-            drawableVertexes = model.GetDrawableVertices(clippedOffscreenChildDrawableIndexList[clippedObjectIndex]);
-        }
-            break;
-        }
+        const csmInt32 drawableIndex = drawableIndices[i];
+        const csmInt32 drawableVertexCount = model.GetDrawableVertexCount(drawableIndex);
+        const csmFloat32* drawableVertexes = model.GetDrawableVertices(drawableIndex);
 
-        csmFloat32 minX = FLT_MAX, minY = FLT_MAX;
-        csmFloat32 maxX = -FLT_MAX, maxY = -FLT_MAX;
-
-        csmInt32 loop = drawableVertexCount * Constant::VertexStep;
-        for (csmInt32 pi = Constant::VertexOffset; pi < loop; pi += Constant::VertexStep)
-        {
-            csmFloat32 x = drawableVertexes[pi];
-            csmFloat32 y = drawableVertexes[pi + 1];
-            if (x < minX)
-            {
-                minX = x;
-            }
-            if (x > maxX)
-            {
-                maxX = x;
-            }
-            if (y < minY)
-            {
-                minY = y;
-            }
-            if (y > maxY)
-            {
-                maxY = y;
-            }
-        }
-
-        if (minX == FLT_MAX)
+        csmFloat32 drawableMinX, drawableMinY, drawableMaxX, drawableMaxY;
+        if (!CalcDrawableVerticesBounds(drawableVertexes, drawableVertexCount, drawableMinX, drawableMinY, drawableMaxX, drawableMaxY))
         {
             // 有効な点がひとつも取れなかったのでスキップする
             continue;
         }
 
         // 全体の矩形に反映
-        if (minX < clippedDrawTotalMinX)
+        if (drawableMinX < minX)
         {
-            clippedDrawTotalMinX = minX;
+            minX = drawableMinX;
         }
-        if (minY < clippedDrawTotalMinY)
+        if (drawableMinY < minY)
         {
-            clippedDrawTotalMinY = minY;
+            minY = drawableMinY;
         }
-        if (maxX > clippedDrawTotalMaxX)
+        if (drawableMaxX > maxX)
         {
-            clippedDrawTotalMaxX = maxX;
+            maxX = drawableMaxX;
         }
-        if (maxY > clippedDrawTotalMaxY)
+        if (drawableMaxY > maxY)
         {
-            clippedDrawTotalMaxY = maxY;
+            maxY = drawableMaxY;
         }
     }
 
-    if (clippedDrawTotalMinX == FLT_MAX)
+    // 有効な点がひとつも取れなかった場合はminXがFLT_MAXのまま
+    return minX != FLT_MAX;
+}
+
+template <class T_ClippingContext, class T_RenderTarget>
+csmBool CubismClippingManager<T_ClippingContext, T_RenderTarget>::HasAnyValidDrawableVertices(CubismModel& model, const csmInt32* drawableIndices, csmInt32 drawableCount) const
+{
+    for (csmInt32 i = 0; i < drawableCount; ++i)
     {
+        const csmInt32 drawableIndex = drawableIndices[i];
+        const csmInt32 drawableVertexCount = model.GetDrawableVertexCount(drawableIndex);
+        const csmFloat32* drawableVertexes = model.GetDrawableVertices(drawableIndex);
+
+        csmFloat32 minX, minY, maxX, maxY;
+        if (CalcDrawableVerticesBounds(drawableVertexes, drawableVertexCount, minX, minY, maxX, maxY))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+template <class T_ClippingContext, class T_RenderTarget>
+void CubismClippingManager<T_ClippingContext, T_RenderTarget>::ApplyBoundsToRect(csmRectF* rect, csmFloat32 minX, csmFloat32 minY, csmFloat32 maxX, csmFloat32 maxY) const
+{
+    rect->X = minX;
+    rect->Y = minY;
+    rect->Width = maxX - minX;
+    rect->Height = maxY - minY;
+}
+
+template <class T_ClippingContext, class T_RenderTarget>
+void CubismClippingManager<T_ClippingContext, T_RenderTarget>::CalcClippedTotalBounds(CubismModel& model, T_ClippingContext* clippingContext, CubismRenderer::DrawableObjectType drawableObjectType)
+{
+    // 被マスクDrawable群のインデックス列を解決する
+    csmVector<csmInt32> clippedOffscreenChildDrawableIndexList;
+    const csmInt32* clippedDrawableIndices = NULL;
+    csmInt32 clippedDrawableCount = 0;
+    ResolveClippedDrawableIndices(model, clippingContext, drawableObjectType,
+        clippedOffscreenChildDrawableIndexList, clippedDrawableIndices, clippedDrawableCount);
+
+    // 被マスクDrawable群全体を囲む矩形を求める。有効な頂点があるかで_isUsingが決まる
+    csmFloat32 minX, minY, maxX, maxY;
+    if (AccumulateDrawableIndicesBounds(model, clippedDrawableIndices, clippedDrawableCount, minX, minY, maxX, maxY))
+    {
+        clippingContext->_isUsing = true;
+        ApplyBoundsToRect(clippingContext->_allClippedDrawRect, minX, minY, maxX, maxY);
+    }
+    else
+    {
+        clippingContext->_isUsing = false;
         clippingContext->_allClippedDrawRect->X = 0.0f;
         clippingContext->_allClippedDrawRect->Y = 0.0f;
         clippingContext->_allClippedDrawRect->Width = 0.0f;
         clippingContext->_allClippedDrawRect->Height = 0.0f;
-        clippingContext->_isUsing = false;
     }
-    else
+}
+
+template <class T_ClippingContext, class T_RenderTarget>
+csmBool CubismClippingManager<T_ClippingContext, T_RenderTarget>::CalcMaskDrawableTotalBounds(CubismModel& model, T_ClippingContext* clippingContext)
+{
+    // マスクDrawable群全体を囲む矩形を求める
+    csmFloat32 minX, minY, maxX, maxY;
+    if (!AccumulateDrawableIndicesBounds(model, clippingContext->_clippingIdList, clippingContext->_clippingIdCount, minX, minY, maxX, maxY))
     {
-        clippingContext->_isUsing = true;
-        csmFloat32 w = clippedDrawTotalMaxX - clippedDrawTotalMinX;
-        csmFloat32 h = clippedDrawTotalMaxY - clippedDrawTotalMinY;
-        clippingContext->_allClippedDrawRect->X = clippedDrawTotalMinX;
-        clippingContext->_allClippedDrawRect->Y = clippedDrawTotalMinY;
-        clippingContext->_allClippedDrawRect->Width = w;
-        clippingContext->_allClippedDrawRect->Height = h;
+        // マスクDrawableに有効な頂点がなければ矩形を確定できないためfalseを返す
+        return false;
     }
+
+    // マスク端のチラつきを抑えるため、矩形をマスクDrawable基準で上書きする
+    ApplyBoundsToRect(clippingContext->_allClippedDrawRect, minX, minY, maxX, maxY);
+    return true;
 }
 
 template <class T_ClippingContext, class T_RenderTarget>

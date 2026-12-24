@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <utility>
 #include "Type/csmVector.hpp"
 #include "Math/CubismMath.hpp"
 
@@ -20,6 +21,13 @@ template<class T>
 class ICubismOffscreenManager
 {
 public:
+    /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   m   ->  ICubismOffscreenManager<T>のインスタンス
+     */
+    ICubismOffscreenManager(const ICubismOffscreenManager& m) = delete;
+
     /**
      * @brief   デストラクタ
      */
@@ -87,11 +95,27 @@ public:
      */
     csmUint32 GetCurrentActiveRenderTextureCount() const;
 
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   m   ->  ICubismOffscreenManager<T>のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    ICubismOffscreenManager& operator=(const ICubismOffscreenManager& m) = delete;
+
 protected:
     /**
      * @brief   コンストラクタ
      */
     ICubismOffscreenManager();
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   m   ->  ICubismOffscreenManager<T>のインスタンス
+     */
+    ICubismOffscreenManager(ICubismOffscreenManager&& m) noexcept;
 
     /**
      * @brief レンダーターゲットの最大数の更新
@@ -111,6 +135,15 @@ protected:
      * @return  レンダーターゲットを返す。
      */
     T* CreateOffscreenRenderTarget();
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   m   ->  ICubismOffscreenManager<T>のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    ICubismOffscreenManager& operator=(ICubismOffscreenManager&& m) noexcept;
 
 private:
     /**
@@ -300,6 +333,18 @@ ICubismOffscreenManager<T>::ICubismOffscreenManager()
 }
 
 template<class T>
+ICubismOffscreenManager<T>::ICubismOffscreenManager(ICubismOffscreenManager&& m) noexcept
+    : _offscreenRenderTargetList(std::move(m._offscreenRenderTargetList))
+    , _previousActiveRenderTextureMaxCount(m._previousActiveRenderTextureMaxCount)
+    , _currentActiveRenderTextureCount(m._currentActiveRenderTextureCount)
+    , _hasResetThisFrame(m._hasResetThisFrame)
+{
+    m._previousActiveRenderTextureMaxCount = 0;
+    m._currentActiveRenderTextureCount = 0;
+    m._hasResetThisFrame = false;
+}
+
+template<class T>
 void ICubismOffscreenManager<T>::UpdateRenderTargetCount()
 {
     ++_currentActiveRenderTextureCount;
@@ -331,6 +376,27 @@ T* ICubismOffscreenManager<T>::CreateOffscreenRenderTarget()
     _offscreenRenderTargetList.PushBack(CubismRenderTargetContainer());
     _offscreenRenderTargetList.Back().RenderTarget = CSM_NEW T();
     return _offscreenRenderTargetList.Back().RenderTarget;
+}
+
+template<class T>
+ICubismOffscreenManager<T>& ICubismOffscreenManager<T>::operator=(ICubismOffscreenManager&& m) noexcept
+{
+    if (this != &m)
+    {
+        // 現在のレンダーターゲットを開放してから処理する
+        ReleaseAllRenderTextures();
+
+        _offscreenRenderTargetList = std::move(m._offscreenRenderTargetList);
+        _previousActiveRenderTextureMaxCount = m._previousActiveRenderTextureMaxCount;
+        _currentActiveRenderTextureCount = m._currentActiveRenderTextureCount;
+        _hasResetThisFrame = m._hasResetThisFrame;
+
+        m._previousActiveRenderTextureMaxCount = 0;
+        m._currentActiveRenderTextureCount = 0;
+        m._hasResetThisFrame = false;
+    }
+
+    return *this;
 }
 
 }}}}

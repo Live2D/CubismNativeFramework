@@ -104,8 +104,9 @@ float4 PixelMasked(VS_OUT In) : SV_Target {
     color.xyz *= color.w;
     float2 maskUv = In.clipPosition.xy / In.clipPosition.w;
     maskUv.y = 1.0f + maskUv.y;
-    float4 clipMask = (1.0f - maskTexture.Sample(mainSampler, maskUv)) * channelFlag;
+    float4 clipMask = (1.0f - maskTexture.Sample(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color = color * maskVal;
     return color;
 }
@@ -119,8 +120,9 @@ float4 PixelMaskedInverted(VS_OUT In) : SV_Target {
     color.xyz *= color.w;
     float2 maskUv = In.clipPosition.xy / In.clipPosition.w;
     maskUv.y = 1.0f + maskUv.y;
-    float4 clipMask = (1.0f - maskTexture.Sample(mainSampler, maskUv)) * channelFlag;
+    float4 clipMask = (1.0f - maskTexture.Sample(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color = color * (1.0f - maskVal);
     return color;
 }
@@ -133,8 +135,9 @@ float4 PixelMaskedPremult(VS_OUT In) : SV_Target {
     float4 color = texColor * baseColor;
     float2 maskUv = In.clipPosition.xy / In.clipPosition.w;
     maskUv.y = 1.0f + maskUv.y;
-    float4 clipMask = (1.0f - maskTexture.Sample(mainSampler, maskUv)) * channelFlag;
+    float4 clipMask = (1.0f - maskTexture.Sample(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color = color * maskVal;
     return color;
 }
@@ -147,8 +150,9 @@ float4 PixelMaskedInvertedPremult(VS_OUT In) : SV_Target {
     float4 color = texColor * baseColor;
     float2 maskUv = In.clipPosition.xy / In.clipPosition.w;
     maskUv.y = 1.0f + maskUv.y;
-    float4 clipMask = (1.0f - maskTexture.Sample(mainSampler, maskUv)) * channelFlag;
+    float4 clipMask = (1.0f - maskTexture.Sample(maskSampler, maskUv)) * channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0f, maskUv.x) * step(0.0f, maskUv.y) * step(maskUv.x, 1.0f) * step(maskUv.y, 1.0f);
     color = color * (1.0f - maskVal);
     return color;
 }

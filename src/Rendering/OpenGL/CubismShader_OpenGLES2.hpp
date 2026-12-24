@@ -138,7 +138,7 @@ private:
     enum ColorBlendMode
     {
         ColorBlendMode_None = -1,
-        ColorBlendMode_Nomal,
+        ColorBlendMode_Normal,
         ColorBlendMode_Add,
         ColorBlendMode_AddGlow,
         ColorBlendMode_Darken,

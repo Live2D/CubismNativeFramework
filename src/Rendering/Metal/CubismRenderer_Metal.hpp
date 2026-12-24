@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright(c) Live2D Inc. All rights reserved.
  *
  * Use of this source code is governed by the Live2D Open Software license
@@ -130,6 +130,22 @@ public:
      * @param[in]   maskBufferCount  -> 1パーツに付き作成するバッファ数
      */
     static void SetConstantSettings(id<MTLDevice> device, csmUint32 maskBufferCount = 0);
+
+    /**
+     * @brief  レンダラを作成する前に設定
+     * 　　　   レンダラ作成時にRetinaスケールを適用するかどうか
+     *
+     * @param[in]   enable           -> 有効かどうか
+     */
+    static void SetRetinaScaleEnabled(csmBool enable);
+
+    /**
+     * @brief  レンダラを作成する前に設定
+     * 　　　　　Retinaスケール値を設定
+     *
+     * @param[in]   scale           -> スケール値
+     */
+    static void SetRetinaScale(csmFloat32 scale);
 
     /**
      * @brief    デバイスを設定する

@@ -202,6 +202,11 @@ void CubismClippingManager_DX9::SetupClippingContext(LPDIRECT3DDEVICE9 device, C
     {
         // --- 実際に１つのマスクを描く ---
         CubismClippingContext_D3D9* clipContext = _clippingContextListForMask[clipIndex];
+        // 有効でないならスキップ
+        if (!clipContext->_isUsing)
+        {
+            continue;
+        }
         csmRectF* allClippedDrawRect = clipContext->_allClippedDrawRect; //このマスクを使う、全ての描画オブジェクトの論理座標上の囲み矩形
         csmRectF* layoutBoundsOnTex01 = clipContext->_layoutBounds; //この中にマスクを収める
         const csmFloat32 MARGIN = 0.05f;
@@ -373,8 +378,6 @@ CubismRenderer_D3D9::CubismRenderer_D3D9(csmUint32 width, csmUint32 height)
     , _clippingContextBufferForDrawable(NULL)
     , _clippingContextBufferForOffscreen(NULL)
     , _currentOffscreen(NULL)
-    , _commandBufferNum(0)
-    , _commandBufferCurrent(0)
 {
     // テクスチャ対応マップの容量を確保しておく.
     _textures.PrepareCapacity(32, true);
@@ -457,6 +460,33 @@ CubismRenderer_D3D9::~CubismRenderer_D3D9()
 
     CSM_DELETE_SELF(CubismClippingManager_DX9, _drawableClippingManager);
     CSM_DELETE_SELF(CubismClippingManager_DX9, _offscreenClippingManager);
+}
+
+void CubismRenderer_D3D9::OnBeforeDeviceReset()
+{
+    // デバイスの Reset 直前に呼ばれる。
+    // D3DPOOL_DEFAULT レンダーターゲットの D3D リソースのみ解放する。
+    // 格納ベクタの構造は維持し、再作成は描画時の毎フレーム処理に委ねる。
+    for (csmInt32 i = 0; i < _modelRenderTargets.GetSize(); ++i)
+    {
+        _modelRenderTargets[i].DestroyRenderTarget();
+    }
+
+    for (csmUint32 i = 0; i < _drawableMasks.GetSize(); ++i)
+    {
+        for (csmUint32 j = 0; j < _drawableMasks[i].GetSize(); ++j)
+        {
+            _drawableMasks[i][j].DestroyRenderTarget();
+        }
+    }
+
+    for (csmUint32 i = 0; i < _offscreenMasks.GetSize(); ++i)
+    {
+        for (csmUint32 j = 0; j < _offscreenMasks[i].GetSize(); ++j)
+        {
+            _offscreenMasks[i][j].DestroyRenderTarget();
+        }
+    }
 }
 
 csmBool CubismRenderer_D3D9::OnDeviceChanged()
@@ -795,7 +825,8 @@ void CubismRenderer_D3D9::DoDrawModel()
         for (csmInt32 i = 0; i < _drawableClippingManager->GetRenderTextureCount(); ++i)
         {
             if (_drawableMasks[_commandBufferCurrent][i].GetBufferWidth() != static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().X) ||
-                _drawableMasks[_commandBufferCurrent][i].GetBufferHeight() != static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().Y))
+                _drawableMasks[_commandBufferCurrent][i].GetBufferHeight() != static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().Y) ||
+                !_drawableMasks[_commandBufferCurrent][i].IsValid())
             {
                 _drawableMasks[_commandBufferCurrent][i].CreateRenderTarget(_device,
                     static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().X), static_cast<csmUint32>(_drawableClippingManager->GetClippingMaskBufferSize().Y));
@@ -829,7 +860,8 @@ void CubismRenderer_D3D9::DoDrawModel()
         for (csmInt32 i = 0; i < _offscreenClippingManager->GetRenderTextureCount(); ++i)
         {
             if (_offscreenMasks[_commandBufferCurrent][i].GetBufferWidth() != static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().X) ||
-                _offscreenMasks[_commandBufferCurrent][i].GetBufferHeight() != static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().Y))
+                _offscreenMasks[_commandBufferCurrent][i].GetBufferHeight() != static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().Y) ||
+                !_offscreenMasks[_commandBufferCurrent][i].IsValid())
             {
                 _offscreenMasks[_commandBufferCurrent][i].CreateRenderTarget(_device,
                     static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().X), static_cast<csmUint32>(_offscreenClippingManager->GetClippingMaskBufferSize().Y));
@@ -996,6 +1028,12 @@ void CubismRenderer_D3D9::DrawDrawable(csmInt32 drawableIndex)
         }
     }
 
+    // マスクが使用されていない場合はクリッピングコンテキストをセットしない
+    if (clipContext != NULL && !clipContext->_isUsing)
+    {
+        clipContext = NULL;
+    }
+
     // クリッピングマスクをセットする
     SetClippingContextBufferForDrawable(clipContext);
 
@@ -1135,6 +1173,12 @@ void CubismRenderer_D3D9::DrawOffscreen(CubismOffscreenRenderTarget_D3D9* offscr
         }
     }
 
+    // マスクが使用されていない場合はクリッピングコンテキストをセットしない
+    if (clipContext != NULL && !clipContext->_isUsing)
+    {
+        clipContext = NULL;
+    }
+
     // クリッピングマスクをセットする
     SetClippingContextBufferForOffscreen(clipContext);
 
@@ -1153,7 +1197,7 @@ void CubismRenderer_D3D9::ExecuteDrawForDrawable(const CubismModel& model, const
     csmBool isBlendMode;
     csmBlendMode blendMode = model.GetDrawableBlendModeType(index);
     SetBlendMode(blendMode, isBlendMode);
-    SetTextureFilter(true);
+    SetTextureFilter(true, GetClippingContextBufferForDrawable() != NULL);
     SetTechniqueForDrawable(model, index, isBlendMode, blendMode);
 
     // numPassには指定のtechnique内に含まれるpassの数が返る
@@ -1233,7 +1277,7 @@ void CubismRenderer_D3D9::ExecuteDrawForOffscreen(const CubismModel& model, Cubi
     csmBool isBlendMode;
     csmBlendMode blendMode = model.GetOffscreenBlendModeType(offscreenIndex);
     SetBlendMode(blendMode, isBlendMode);
-    SetTextureFilter(false);
+    SetTextureFilter(false, GetClippingContextBufferForOffscreen() != NULL);
     SetTechniqueForOffscreen(model, offscreenIndex, isBlendMode, blendMode);
 
     // numPassには指定のtechnique内に含まれるpassの数が返る
@@ -1306,7 +1350,7 @@ void CubismRenderer_D3D9::ExecuteDrawForMask(const CubismModel& model, const csm
     shaderEffect->Begin(&numPass, 0);
     shaderEffect->BeginPass(0);
 
-    SetTextureFilter(true);
+    SetTextureFilter(true, false);
 
     // 定数バッファ
     {
@@ -1352,7 +1396,7 @@ void CubismRenderer_D3D9::ExecuteDrawForRenderTarget()
     }
 
     shaderEffect->SetTechnique("ShaderNames_Copy");
-    SetTextureFilter(false);
+    SetTextureFilter(false, false);
     SetBlendMode(CubismBlendMode_Copy);
 
     // numPassには指定のtechnique内に含まれるpassの数が返る
@@ -1494,7 +1538,8 @@ void CubismRenderer_D3D9::BeforeDrawModelRenderTarget()
     // オフスクリーンのバッファのサイズが違う場合は作り直し
     for (csmInt32 i = 0; i < _modelRenderTargets.GetSize(); ++i)
     {
-        if (_modelRenderTargets[i].GetBufferWidth() != _modelRenderTargetWidth || _modelRenderTargets[i].GetBufferHeight() != _modelRenderTargetHeight)
+        if (_modelRenderTargets[i].GetBufferWidth() != _modelRenderTargetWidth || _modelRenderTargets[i].GetBufferHeight() != _modelRenderTargetHeight
+            || !_modelRenderTargets[i].IsValid())
         {
             _modelRenderTargets[i].CreateRenderTarget(_device, _modelRenderTargetWidth, _modelRenderTargetHeight);
         }
@@ -1804,7 +1849,7 @@ void CubismRenderer_D3D9::SetTechniqueForOffscreen(const CubismModel& model, csm
     shaderEffect->SetTechnique(GetTechniqueName(masked, premult, invertedMask, isBlendMode, blendMode).GetRawString());
 }
 
-void CubismRenderer_D3D9::SetTextureFilter(const csmBool useDrawable) const
+void CubismRenderer_D3D9::SetTextureFilter(const csmBool useDrawable, const csmBool masked) const
 {
     if (useDrawable)
     {
@@ -1822,7 +1867,9 @@ void CubismRenderer_D3D9::SetTextureFilter(const csmBool useDrawable) const
         _deviceInfo->GetRenderState()->SetTextureFilter(_device, 0, D3DTEXF_POINT, D3DTEXF_POINT, D3DTEXF_NONE, D3DTADDRESS_WRAP, D3DTADDRESS_WRAP);
     }
 
-    _deviceInfo->GetRenderState()->SetTextureFilter(_device, 1, D3DTEXF_POINT, D3DTEXF_POINT, D3DTEXF_NONE, D3DTADDRESS_WRAP, D3DTADDRESS_WRAP);
+    // マスクを使用しないブレンドモードのシェーダーでは、ステージ1にブレンド用テクスチャが割り当てられるためPOINTのままにする
+    const D3DTEXTUREFILTERTYPE stage1Filter = masked ? D3DTEXF_LINEAR : D3DTEXF_POINT;
+    _deviceInfo->GetRenderState()->SetTextureFilter(_device, 1, stage1Filter, stage1Filter, D3DTEXF_NONE, D3DTADDRESS_WRAP, D3DTADDRESS_WRAP);
     _deviceInfo->GetRenderState()->SetTextureFilter(_device, 2, D3DTEXF_POINT, D3DTEXF_POINT, D3DTEXF_NONE, D3DTADDRESS_WRAP, D3DTADDRESS_WRAP);
 }
 

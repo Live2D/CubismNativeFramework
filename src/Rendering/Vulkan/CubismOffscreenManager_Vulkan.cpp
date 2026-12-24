@@ -6,11 +6,17 @@
  */
 
 #include "CubismOffscreenManager_Vulkan.hpp"
+#include <utility>
 
 //------------ LIVE2D NAMESPACE ------------
 namespace Live2D { namespace Cubism { namespace Framework { namespace Rendering {
 
 CubismOffscreenManager_Vulkan::CubismOffscreenManager_Vulkan()
+{
+}
+
+CubismOffscreenManager_Vulkan::CubismOffscreenManager_Vulkan(CubismOffscreenManager_Vulkan&& m) noexcept
+    : ICubismOffscreenManager<CubismRenderTarget_Vulkan>(std::move(m))
 {
 }
 
@@ -48,6 +54,13 @@ CubismRenderTarget_Vulkan* CubismOffscreenManager_Vulkan::GetOffscreenRenderTarg
         displayBufferWidth, displayBufferHeight, surfaceFormat, depthFormat);
 
     return offscreenRenderTarget;
+}
+
+CubismOffscreenManager_Vulkan& CubismOffscreenManager_Vulkan::operator=(CubismOffscreenManager_Vulkan&& m) noexcept
+{
+    ICubismOffscreenManager<CubismRenderTarget_Vulkan>::operator=(std::move(m));
+
+    return *this;
 }
 
 }}}}

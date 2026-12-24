@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright(c) Live2D Inc. All rights reserved.
  *
  * Use of this source code is governed by the Live2D Open Software license
@@ -6,6 +6,7 @@
  */
 
 #include "CubismShader_Metal.hpp"
+#include <utility>
 #include "CubismRenderer_Metal.hpp"
 
 //------------ LIVE2D NAMESPACE ------------
@@ -155,7 +156,23 @@ static const csmChar* ShaderLibsDir = "FrameworkMetallibs";
 
 CubismShader_Metal::CubismShader_Metal()
     : _anisotropy(0.0f)
+    , _drawableSamplerState(nil)
+    , _otherSamplerState(nil)
+    , _maskSamplerState(nil)
 {
+}
+
+CubismShader_Metal::CubismShader_Metal(CubismShader_Metal&& s) noexcept
+    : _shaderSets(std::move(s._shaderSets))
+    , _anisotropy(s._anisotropy)
+    , _drawableSamplerState(s._drawableSamplerState)
+    , _otherSamplerState(s._otherSamplerState)
+    , _maskSamplerState(s._maskSamplerState)
+{
+    s._anisotropy = 0.0f;
+    s._drawableSamplerState = nil;
+    s._otherSamplerState = nil;
+    s._maskSamplerState = nil;
 }
 
 CubismShader_Metal::~CubismShader_Metal()
@@ -168,28 +185,37 @@ void CubismShader_Metal::SetupShader(id<MTLDevice> device)
     GenerateShaders(device);
 }
 
-void CubismShader_Metal::SetSampler(id<MTLDevice> device, csmFloat32 anisotropy, const csmBool useDrawable)
+void CubismShader_Metal::SetAnisotropy(id<MTLDevice> device, csmFloat32 anisotropy)
 {
-    if (_shaderSets.GetSize() == 0)
-    {
-        return;
-    }
-
     if (_anisotropy != anisotropy)
     {
-        // 異方性フィルタリングが違うならサンプラを作成しなおす
-        InitializeSampler(device, anisotropy, useDrawable);
+        // 異方性フィルタリングが違うならアートメッシュ用のサンプラーを作成しなおす
+        [_drawableSamplerState release];
+        _drawableSamplerState = MakeDrawableSamplerState(device, anisotropy);
+        _anisotropy = anisotropy;
     }
-    else
+}
+
+CubismShader_Metal& CubismShader_Metal::operator=(CubismShader_Metal&& s) noexcept
+{
+    if (this != &s)
     {
-        // 同じならサンプラーを入れ替える
-        for (csmInt32 i = ShaderNames_Normal; i < ShaderNames_ShaderCount; ++i)
-        {
-            _shaderSets[i]->MainSamplerState = useDrawable ?
-                _shaderSets[ShaderNames_SetupMask]->MainSamplerState :
-                _shaderSets[ShaderNames_Copy]->MainSamplerState;
-        }
+        // 現在のサンプラーを解放してから処理する
+        ReleaseSampler();
+
+        _shaderSets = std::move(s._shaderSets);
+        _anisotropy = s._anisotropy;
+        _drawableSamplerState = s._drawableSamplerState;
+        _otherSamplerState = s._otherSamplerState;
+        _maskSamplerState = s._maskSamplerState;
+
+        s._anisotropy = 0.0f;
+        s._drawableSamplerState = nil;
+        s._otherSamplerState = nil;
+        s._maskSamplerState = nil;
     }
+
+    return *this;
 }
 
 void CubismShader_Metal::GenerateShaders(id<MTLDevice> device)
@@ -373,7 +399,7 @@ void CubismShader_Metal::GenerateShaders(id<MTLDevice> device)
     }
 
     // サンプラーの初期化
-    InitializeSampler(device, _anisotropy, true);
+    InitializeSampler(device, _anisotropy);
 }
 
 void CubismShader_Metal::GenerateBlendShader(CubismShaderSet* shaderSet, const csmString& vertShaderFileName, const csmString& fragShaderFileName, const csmString& vertShaderSrc, const csmString& fragShaderSrc, id<MTLDevice> device)
@@ -424,10 +450,8 @@ void CubismShader_Metal::SetVertexBufferForVerticesAndUvs(CubismCommandBuffer_Me
 void CubismShader_Metal::SetupShaderProgramForDrawable(CubismCommandBuffer_Metal::DrawCommandBuffer* drawCommandBuffer, id <MTLRenderCommandEncoder> renderEncoder
                                                   , CubismRenderer_Metal* renderer, const CubismModel& model, const csmInt32 index, id<MTLTexture> blendTexture)
 {
-    // サンプラーの設定
-    id<MTLDevice> device = renderer->GetDevice();
-    CubismDeviceInfo_Metal* deviceInfo = CubismDeviceInfo_Metal::GetDeviceInfo(device);
-    deviceInfo->GetShader()->SetSampler(device, renderer->GetAnisotropy(), true);
+    // 異方性フィルタリングの設定
+    SetAnisotropy(renderer->GetDevice(), renderer->GetAnisotropy());
 
     // シェーダーセットの設定
     const csmBool masked = renderer->GetClippingContextBufferForDrawable() != NULL;
@@ -514,10 +538,15 @@ void CubismShader_Metal::SetupShaderProgramForDrawable(CubismCommandBuffer_Metal
     // 転送
     [renderEncoder setVertexBytes:&shaderUniforms length:sizeof(CubismShaderUniforms) atIndex:MetalVertexInputIndexUniforms];
     [renderEncoder setFragmentBytes:&shaderUniforms length:sizeof(CubismShaderUniforms) atIndex:MetalVertexInputIndexUniforms];
-    [renderEncoder setFragmentSamplerState:shaderSet->MainSamplerState atIndex:0];
-    if (masked || isBlendMode)
+    [renderEncoder setFragmentSamplerState:_drawableSamplerState atIndex:0];
+    if (masked)
     {
-        [renderEncoder setFragmentSamplerState:shaderSet->SubSamplerState atIndex:1];
+        [renderEncoder setFragmentSamplerState:_maskSamplerState atIndex:1];
+    }
+    if (isBlendMode)
+    {
+        // マスクを使用する場合は、マスク用のサンプラーの次に設定する
+        [renderEncoder setFragmentSamplerState:_otherSamplerState atIndex:(masked ? 2 : 1)];
     }
     [renderEncoder setDepthStencilState:shaderSet->DepthStencilState];
 
@@ -527,10 +556,8 @@ void CubismShader_Metal::SetupShaderProgramForDrawable(CubismCommandBuffer_Metal
 void CubismShader_Metal::SetupShaderProgramForMask(CubismCommandBuffer_Metal::DrawCommandBuffer* drawCommandBuffer, id <MTLRenderCommandEncoder> renderEncoder
                                                 , CubismRenderer_Metal* renderer, const CubismModel& model, const csmInt32 index)
 {
-    // サンプラーの設定
-    id<MTLDevice> device = renderer->GetDevice();
-    CubismDeviceInfo_Metal* deviceInfo = CubismDeviceInfo_Metal::GetDeviceInfo(device);
-    deviceInfo->GetShader()->SetSampler(device, renderer->GetAnisotropy(), true);
+    // 異方性フィルタリングの設定
+    SetAnisotropy(renderer->GetDevice(), renderer->GetAnisotropy());
 
     // シェーダーセットの設定
     CubismShaderSet* shaderSet = _shaderSets[ShaderNames_SetupMask];
@@ -559,7 +586,7 @@ void CubismShader_Metal::SetupShaderProgramForMask(CubismCommandBuffer_Metal::Dr
     // 転送
     [renderEncoder setVertexBytes:&shaderUniforms length:sizeof(CubismShaderUniforms) atIndex:MetalVertexInputIndexUniforms];
     [renderEncoder setFragmentBytes:&shaderUniforms length:sizeof(CubismShaderUniforms) atIndex:MetalVertexInputIndexUniforms];
-    [renderEncoder setFragmentSamplerState:shaderSet->MainSamplerState atIndex:0];
+    [renderEncoder setFragmentSamplerState:_drawableSamplerState atIndex:0];
 
     drawCommandBuffer->GetCommandDraw()->SetRenderPipelineState(shaderSet->RenderPipelineState);
 }
@@ -577,17 +604,11 @@ void CubismShader_Metal::SetupShaderProgramForRenderTarget(CubismCommandBuffer_M
     baseColor.B *= baseColor.A;
     shaderUniforms.baseColor = (vector_float4){ baseColor.R, baseColor.G, baseColor.B, baseColor.A };
     [renderEncoder setFragmentBytes:&shaderUniforms length:sizeof(CubismShaderUniforms) atIndex:MetalVertexInputIndexUniforms];
-    CopyTexture(tex, drawCommandBuffer, renderEncoder, renderer);
+    CopyTexture(tex, drawCommandBuffer, renderEncoder);
 }
 
-void CubismShader_Metal::CopyTexture(id<MTLTexture> texture, CubismCommandBuffer_Metal::DrawCommandBuffer* drawCommandBuffer, id <MTLRenderCommandEncoder> renderEncoder
-                                , CubismRenderer_Metal* renderer)
+void CubismShader_Metal::CopyTexture(id<MTLTexture> texture, CubismCommandBuffer_Metal::DrawCommandBuffer* drawCommandBuffer, id <MTLRenderCommandEncoder> renderEncoder)
 {
-    // サンプラーの設定
-    id<MTLDevice> device = renderer->GetDevice();
-    CubismDeviceInfo_Metal* deviceInfo = CubismDeviceInfo_Metal::GetDeviceInfo(device);
-    deviceInfo->GetShader()->SetSampler(device, renderer->GetAnisotropy(), false);
-
     CubismShaderSet* shaderSet = _shaderSets[ShaderNames_Copy];
 
     //テクスチャ設定
@@ -597,7 +618,7 @@ void CubismShader_Metal::CopyTexture(id<MTLTexture> texture, CubismCommandBuffer
     SetVertexBufferForVerticesAndUvs(drawCommandBuffer, renderEncoder);
 
     // 転送
-    [renderEncoder setFragmentSamplerState:shaderSet->MainSamplerState atIndex:0];
+    [renderEncoder setFragmentSamplerState:_otherSamplerState atIndex:0];
     [renderEncoder setDepthStencilState:shaderSet->DepthStencilState];
 
     drawCommandBuffer->GetCommandDraw()->SetRenderPipelineState(shaderSet->RenderPipelineState);
@@ -607,11 +628,6 @@ void CubismShader_Metal::SetupShaderProgramForOffscreen(CubismCommandBuffer_Meta
                                 , CubismRenderer_Metal* renderer, const CubismModel& model, const CubismOffscreenRenderTarget_Metal* offscreen, id<MTLTexture> blendTexture)
 {
     csmInt32 offscreenIndex = offscreen->GetOffscreenIndex();
-
-    // サンプラーの設定
-    id<MTLDevice> device = renderer->GetDevice();
-    CubismDeviceInfo_Metal* deviceInfo = CubismDeviceInfo_Metal::GetDeviceInfo(device);
-    deviceInfo->GetShader()->SetSampler(device, renderer->GetAnisotropy(), false);
 
     // シェーダーセットの設定
     const csmBool masked = renderer->GetClippingContextBufferForOffscreen() != NULL;
@@ -686,8 +702,16 @@ void CubismShader_Metal::SetupShaderProgramForOffscreen(CubismCommandBuffer_Meta
     // 転送
     [renderEncoder setVertexBytes:&shaderUniforms length:sizeof(CubismShaderUniforms) atIndex:MetalVertexInputIndexUniforms];
     [renderEncoder setFragmentBytes:&shaderUniforms length:sizeof(CubismShaderUniforms) atIndex:MetalVertexInputIndexUniforms];
-    [renderEncoder setFragmentSamplerState:shaderSet->MainSamplerState atIndex:0];
-    [renderEncoder setFragmentSamplerState:shaderSet->SubSamplerState atIndex:1];
+    [renderEncoder setFragmentSamplerState:_otherSamplerState atIndex:0];
+    if (masked)
+    {
+        [renderEncoder setFragmentSamplerState:_maskSamplerState atIndex:1];
+    }
+    if (isBlendMode)
+    {
+        // マスクを使用する場合は、マスク用のサンプラーの次に設定する
+        [renderEncoder setFragmentSamplerState:_otherSamplerState atIndex:(masked ? 2 : 1)];
+    }
     [renderEncoder setDepthStencilState:shaderSet->DepthStencilState];
 
     drawCommandBuffer->GetCommandDraw()->SetRenderPipelineState(shaderSet->RenderPipelineState);
@@ -897,7 +921,7 @@ id<MTLSamplerState> CubismShader_Metal::MakeDrawableSamplerState(id<MTLDevice> d
     return [device newSamplerStateWithDescriptor:samplerDescriptor];
 }
 
-id<MTLSamplerState> CubismShader_Metal::MakeOtherSamplerState(id<MTLDevice> device, const csmFloat32 anisotropy)
+id<MTLSamplerState> CubismShader_Metal::MakeOtherSamplerState(id<MTLDevice> device)
 {
     MTLSamplerDescriptor* samplerDescriptor = [[[MTLSamplerDescriptor alloc] init] autorelease];
 
@@ -908,59 +932,51 @@ id<MTLSamplerState> CubismShader_Metal::MakeOtherSamplerState(id<MTLDevice> devi
     samplerDescriptor.magFilter = MTLSamplerMinMagFilterNearest;
     samplerDescriptor.mipFilter = MTLSamplerMipFilterNotMipmapped;
 
-    //異方性フィルタリング
-    if (anisotropy >= 1.0f)
-    {
-        samplerDescriptor.maxAnisotropy = anisotropy;
-    }
+    return [device newSamplerStateWithDescriptor:samplerDescriptor];
+}
+
+id<MTLSamplerState> CubismShader_Metal::MakeMaskSamplerState(id<MTLDevice> device)
+{
+    MTLSamplerDescriptor* samplerDescriptor = [[[MTLSamplerDescriptor alloc] init] autorelease];
+
+    samplerDescriptor.rAddressMode = MTLSamplerAddressModeRepeat;
+    samplerDescriptor.sAddressMode = MTLSamplerAddressModeRepeat;
+    samplerDescriptor.tAddressMode = MTLSamplerAddressModeRepeat;
+    samplerDescriptor.minFilter = MTLSamplerMinMagFilterLinear;
+    samplerDescriptor.magFilter = MTLSamplerMinMagFilterLinear;
+    samplerDescriptor.mipFilter = MTLSamplerMipFilterNotMipmapped;
 
     return [device newSamplerStateWithDescriptor:samplerDescriptor];
 }
 
-void CubismShader_Metal::InitializeSampler(id<MTLDevice> device, csmFloat32 anisotropy, const csmBool useDrawable)
+void CubismShader_Metal::InitializeSampler(id<MTLDevice> device, csmFloat32 anisotropy)
 {
-    if (_shaderSets.GetSize() == 0)
-    {
-        return;
-    }
-
     ReleaseSampler();
 
-    id<MTLSamplerState> drawableSampler = MakeDrawableSamplerState(device, anisotropy);
-    id<MTLSamplerState> otherSampler = MakeOtherSamplerState(device, anisotropy);
-
-    _shaderSets[ShaderNames_SetupMask]->MainSamplerState = drawableSampler;
-    _shaderSets[ShaderNames_Copy]->MainSamplerState = otherSampler;
-
-    for (csmInt32 i = ShaderNames_Normal; i < ShaderNames_ShaderCount; ++i)
-    {
-        _shaderSets[i]->MainSamplerState = useDrawable ? drawableSampler : otherSampler;
-        _shaderSets[i]->SubSamplerState = otherSampler;
-    }
+    _drawableSamplerState = MakeDrawableSamplerState(device, anisotropy);
+    _otherSamplerState = MakeOtherSamplerState(device);
+    _maskSamplerState = MakeMaskSamplerState(device);
     _anisotropy = anisotropy;
 }
 
 void CubismShader_Metal::ReleaseSampler()
 {
-    if (_shaderSets.GetSize() == 0)
+    if (_drawableSamplerState != nil)
     {
-        return;
+        [_drawableSamplerState release];
+        _drawableSamplerState = nil;
     }
 
-    if (_shaderSets[ShaderNames_SetupMask]->MainSamplerState != nil)
+    if (_otherSamplerState != nil)
     {
-        [_shaderSets[ShaderNames_SetupMask]->MainSamplerState release];
+        [_otherSamplerState release];
+        _otherSamplerState = nil;
     }
 
-    if (_shaderSets[ShaderNames_Copy]->MainSamplerState != nil)
+    if (_maskSamplerState != nil)
     {
-        [_shaderSets[ShaderNames_Copy]->MainSamplerState release];
-    }
-
-    for (csmInt32 i = ShaderNames_SetupMask; i < ShaderNames_ShaderCount; ++i)
-    {
-        _shaderSets[i]->MainSamplerState = nil;
-        _shaderSets[i]->SubSamplerState = nil;
+        [_maskSamplerState release];
+        _maskSamplerState = nil;
     }
 }
 

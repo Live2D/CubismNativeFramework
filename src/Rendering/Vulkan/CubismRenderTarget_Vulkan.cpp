@@ -100,7 +100,8 @@ void CubismRenderTarget_Vulkan::EndDraw(VkCommandBuffer commandBuffer, VkImageLa
 void CubismRenderTarget_Vulkan::CreateRenderTarget(
     VkDevice device, VkPhysicalDevice physicalDevice,
     csmUint32 displayBufferWidth, csmUint32 displayBufferHeight,
-    VkFormat surfaceFormat, VkFormat depthFormat)
+    VkFormat surfaceFormat, VkFormat depthFormat,
+    VkFilter filter)
 {
     // デバイスを保持
     _device = device;
@@ -111,7 +112,7 @@ void CubismRenderTarget_Vulkan::CreateRenderTarget(
                              VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
                              VK_IMAGE_USAGE_TRANSFER_DST_BIT);
     _colorImage->CreateView(device, surfaceFormat, VK_IMAGE_ASPECT_COLOR_BIT, 1);
-    _colorImage->CreateSampler(device, VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_FILTER_NEAREST, VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_NEAREST, 1.0, 1);
+    _colorImage->CreateSampler(device, VK_SAMPLER_ADDRESS_MODE_REPEAT, filter, filter, VK_SAMPLER_MIPMAP_MODE_NEAREST, 1.0, 1);
 
     _depthImage = CSM_NEW CubismImageVulkan;
     _depthImage->CreateImage(device, physicalDevice, displayBufferWidth, displayBufferHeight,

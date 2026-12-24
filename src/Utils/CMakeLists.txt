@@ -6,4 +6,6 @@ target_sources(${LIB_NAME}
     ${CMAKE_CURRENT_SOURCE_DIR}/CubismJson.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/CubismString.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/CubismString.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/CubismRandom.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/CubismRandom.hpp
 )

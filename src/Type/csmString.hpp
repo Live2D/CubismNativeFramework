@@ -45,18 +45,25 @@ public:
     /**
      * @brief   引数付きコンストラクタ
      *
-     * @param[in]   s   ->  文字列
-     */
-    csmString(const csmString& s);
-
-    /**
-     * @brief   引数付きコンストラクタ
-     *
      * @param[in]   c       ->  文字列
      * @param[in]   length  ->  文字列からコピーする長さ
      * @param[in]   usePtr  ->  trueなら引数のポインタを保持する（インスタンスと共に破棄される）<br> falseなら内部でコピーを実行する
      */
     csmString(const csmChar* c, csmInt32 length, csmBool usePtr);
+
+    /**
+     * @brief   コピーコンストラクタ
+     *
+     * @param[in]   s   ->  csmStringのインスタンス
+     */
+    csmString(const csmString& s);
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   s   ->  csmStringのインスタンス
+     */
+    csmString(csmString&& s) noexcept;
 
     /**
      * @brief   デストラクタ
@@ -65,9 +72,22 @@ public:
     virtual ~csmString();
 
     /**
-     * @brief =演算子のオーバーロード(csmString型)
+     * @brief コピー代入演算子
+     *
+     * @param[in]   s   ->  csmStringのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
      */
     csmString& operator=(const csmString& s);
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   s   ->  csmStringのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    csmString& operator=(csmString&& s) noexcept;
 
     /**
      * @brief =演算子のオーバーロード(csmChar型)

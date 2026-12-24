@@ -6,11 +6,17 @@
  */
 
 #include "CubismOffscreenManager_D3D11.hpp"
+#include <utility>
 
 //------------ LIVE2D NAMESPACE ------------
 namespace Live2D { namespace Cubism { namespace Framework { namespace Rendering {
 
 CubismOffscreenManager_D3D11::CubismOffscreenManager_D3D11()
+{
+}
+
+CubismOffscreenManager_D3D11::CubismOffscreenManager_D3D11(CubismOffscreenManager_D3D11&& m) noexcept
+    : ICubismOffscreenManager<CubismRenderTarget_D3D11>(std::move(m))
 {
 }
 
@@ -40,6 +46,13 @@ CubismRenderTarget_D3D11* CubismOffscreenManager_D3D11::GetOffscreenRenderTarget
     offscreenRenderTarget = CreateOffscreenRenderTarget();
     offscreenRenderTarget->CreateRenderTarget(device, width, height);
     return offscreenRenderTarget;
+}
+
+CubismOffscreenManager_D3D11& CubismOffscreenManager_D3D11::operator=(CubismOffscreenManager_D3D11&& m) noexcept
+{
+    ICubismOffscreenManager<CubismRenderTarget_D3D11>::operator=(std::move(m));
+
+    return *this;
 }
 
 }}}}

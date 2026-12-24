@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright(c) Live2D Inc. All rights reserved.
  *
  * Use of this source code is governed by the Live2D Open Software license
@@ -21,6 +21,8 @@ namespace
     csmUint32 s_maskBufferCount = 0;         ///< マスクバッファの数。モデルロード前に毎回設定されている必要あり。
     id<MTLDevice> s_device = nil;         ///< 使用デバイス。モデルロード前に毎回設定されている必要あり。
     id<MTLDevice> s_InitializeClippingDevice = nil;  ///< CubismClippingManagerのinitializeForXXXを呼び出す前に設定しておくデバイス。
+    csmBool s_renderTargetRetinaScaleEnable = true; ///< Retinaスケールを適用するかどうか
+    csmFloat32 s_retinaScale                = 1.0f; ///< Retinaスケール
 
     const csmFloat32 modelRenderTargetVertexArray[] = {
         -1.0f, -1.0f,
@@ -121,6 +123,13 @@ void CubismClippingManager_Metal::SetupClippingContext(CubismModel& model, Cubis
     {
         // --- 実際に１つのマスクを描く ---
         CubismClippingContext_Metal* clipContext = _clippingContextListForMask[clipIndex];
+
+        // 被クリップ描画オブジェクトが一つも有効でないならスキップ
+        if (!clipContext->_isUsing)
+        {
+            continue;
+        }
+
         csmRectF* allClippedDrawRect = clipContext->_allClippedDrawRect; //このマスクを使う、全ての描画オブジェクトの論理座標上の囲み矩形
         csmRectF* layoutBoundsOnTex01 = clipContext->_layoutBounds; //この中にマスクを収める
         const csmFloat32 MARGIN = 0.05f;
@@ -285,7 +294,14 @@ CubismClippingManager<CubismClippingContext_Metal, CubismRenderTarget_Metal>* Cu
  ********************************************************************************************************************/
 CubismRenderer* CubismRenderer::Create(csmUint32 width, csmUint32 height)
 {
-    return CSM_NEW CubismRenderer_Metal(width, height);
+    if (s_renderTargetRetinaScaleEnable)
+    {
+        return CSM_NEW CubismRenderer_Metal(width * s_retinaScale, height * s_retinaScale);
+    }
+    else
+    {
+        return CSM_NEW CubismRenderer_Metal(width, height);
+    }
 }
 
 void CubismRenderer::StaticRelease()
@@ -301,6 +317,19 @@ void CubismRenderer_Metal::SetConstantSettings(id<MTLDevice> device, csmUint32 m
 
     s_maskBufferCount = maskBufferCount;
     s_device = device;
+}
+
+void CubismRenderer_Metal::SetRetinaScaleEnabled(csmBool enable)
+{
+    s_renderTargetRetinaScaleEnable = enable;
+}
+
+void CubismRenderer_Metal::SetRetinaScale(csmFloat32 scale)
+{
+    if (scale >= 1.0f)
+    {
+        s_retinaScale = scale;
+    }
 }
 
 CubismRenderer_Metal::CubismRenderer_Metal(csmUint32 width, csmUint32 height)
@@ -398,10 +427,10 @@ void CubismRenderer_Metal::Initialize(CubismModel* model, csmInt32 maskBufferCou
         CubismLogWarning("The number of render textures must be an integer greater than or equal to 1. Set the number of render textures to 1.");
     }
 
+    // CubismClippingManager_Metal内にdeviceを渡す用
+    s_InitializeClippingDevice = _device;
     if (model->IsUsingMasking())
     {
-        // ubismClippingManager_Metal内にdeviceを渡す用
-        s_InitializeClippingDevice = _device;
         _drawableClippingManager = CSM_NEW CubismClippingManager_Metal();  //クリッピングマスク・バッファ前処理方式を初期化
         _drawableClippingManager->Initialize(
             *model,
@@ -895,18 +924,16 @@ void CubismRenderer_Metal::DrawDrawable(csmInt32 drawableIndex)
         ? (*_drawableClippingManager->GetClippingContextListForDraw())[drawableIndex]
         : NULL;
 
-    if (clipContext != NULL && IsUsingHighPrecisionMask()) // マスクを書く必要がある
+    if (clipContext != NULL && IsUsingHighPrecisionMask() && clipContext->_isUsing) // マスクを書く必要がある
     {
         // 生成したRenderTargetと同じサイズでビューポートを設定
         MTLViewport clipVp = {0, 0, _drawableClippingManager->GetClippingMaskBufferSize().X, _drawableClippingManager->GetClippingMaskBufferSize().Y, 0.0, 1.0};
-        if(clipContext->_isUsing) // 書くことになっていた
-        {
-            EndRenderTarget();
-            _drawableMasks[clipContext->_bufferIndex].Clear(1.0f, 1.0f, 1.0f, 1.0f);
-            _drawableMasks[clipContext->_bufferIndex].BeginDraw(_mtlCommandBuffer);
-            _mtlCommandEncoder = _drawableMasks[clipContext->_bufferIndex].GetCommandEncoder();
-            [_mtlCommandEncoder setViewport:clipVp];
-        }
+
+        EndRenderTarget();
+        _drawableMasks[clipContext->_bufferIndex].Clear(1.0f, 1.0f, 1.0f, 1.0f);
+        _drawableMasks[clipContext->_bufferIndex].BeginDraw(_mtlCommandBuffer);
+        _mtlCommandEncoder = _drawableMasks[clipContext->_bufferIndex].GetCommandEncoder();
+        [_mtlCommandEncoder setViewport:clipVp];
 
         {
             const csmInt32 clipDrawCount = clipContext->_clippingIdCount;
@@ -978,6 +1005,12 @@ void CubismRenderer_Metal::DrawDrawable(csmInt32 drawableIndex)
 
     CubismCommandBuffer_Metal::DrawCommandBuffer::DrawCommand* drawCommandDraw = _drawableDrawCommandBuffer[drawableIndex]->GetCommandDraw();
     _drawableDrawCommandBuffer[drawableIndex]->SetCommandBuffer(_mtlCommandBuffer);
+
+    // マスクが使用されていない場合はクリッピングコンテキストをセットしない
+    if (clipContext != NULL && !clipContext->_isUsing)
+    {
+        clipContext = NULL;
+    }
 
     // クリッピングマスクをセットする
     SetClippingContextBufferForDrawable(clipContext);
@@ -1100,17 +1133,15 @@ void CubismRenderer_Metal::DrawOffscreen(CubismOffscreenRenderTarget_Metal* curr
         (*_offscreenClippingManager->GetClippingContextListForOffscreen())[offscreenIndex] :
         NULL;
 
-    if (clipContext != NULL && IsUsingHighPrecisionMask()) // マスクを書く必要がある
+    if (clipContext != NULL && IsUsingHighPrecisionMask() && clipContext->_isUsing) // マスクを書く必要がある
     {
         // 生成したRenderTargetと同じサイズでビューポートを設定
         MTLViewport clipVp = {0, 0, _offscreenClippingManager->GetClippingMaskBufferSize().X, _offscreenClippingManager->GetClippingMaskBufferSize().Y, 0.0, 1.0};
-        if (clipContext->_isUsing) // 書くことになっていた
-        {
-            _offscreenMasks[clipContext->_bufferIndex].Clear(1.0f, 1.0f, 1.0f, 1.0f);
-            _offscreenMasks[clipContext->_bufferIndex].BeginDraw(_mtlCommandBuffer);
-            _mtlCommandEncoder = _offscreenMasks[clipContext->_bufferIndex].GetCommandEncoder();
-            [_mtlCommandEncoder setViewport:clipVp];
-        }
+
+        _offscreenMasks[clipContext->_bufferIndex].Clear(1.0f, 1.0f, 1.0f, 1.0f);
+        _offscreenMasks[clipContext->_bufferIndex].BeginDraw(_mtlCommandBuffer);
+        _mtlCommandEncoder = _offscreenMasks[clipContext->_bufferIndex].GetCommandEncoder();
+        [_mtlCommandEncoder setViewport:clipVp];
 
         {
             const csmInt32 clipDrawCount = clipContext->_clippingIdCount;
@@ -1180,6 +1211,12 @@ void CubismRenderer_Metal::DrawOffscreen(CubismOffscreenRenderTarget_Metal* curr
                 CopyRenderTarget(_modelRenderTargets[0])->GetColorBuffer();
         }
         BeginRenderTarget();
+    }
+
+    // マスクが使用されていない場合はクリッピングコンテキストをセットしない
+    if (clipContext != NULL && !clipContext->_isUsing)
+    {
+        clipContext = NULL;
     }
 
     // クリッピングマスクをセットする

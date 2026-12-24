@@ -47,6 +47,20 @@ public:
     CubismShader_D3D9();
 
     /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   s   ->  CubismShader_D3D9のインスタンス
+     */
+    CubismShader_D3D9(const CubismShader_D3D9& s) = delete;
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   s   ->  CubismShader_D3D9のインスタンス
+     */
+    CubismShader_D3D9(CubismShader_D3D9&& s) noexcept;
+
+    /**
     * @brief   privateなデストラクタ
     */
     virtual ~CubismShader_D3D9();
@@ -55,6 +69,19 @@ public:
      * @brief   シェーダプログラムを解放する
      */
     void ReleaseShaderProgram();
+
+    /**
+     * @brief   デバイスの Reset 直前の対応<br>
+     *           Effect は内部に D3DPOOL_DEFAULT の State Block を持つため、Reset 前にロスト状態にする。<br>
+     *           シェーダ本体は維持する。
+     */
+    void OnBeforeDeviceReset();
+
+    /**
+     * @brief   デバイスの Reset 直後の対応<br>
+     *           Effect の内部リソースを再取得する。
+     */
+    void OnAfterDeviceReset();
 
     /**
      * @brief   シェーダプログラムエフェクトの取得
@@ -75,6 +102,24 @@ public:
      * @param[in]   device      使用デバイス
      */
     void BindShader(LPDIRECT3DDEVICE9 pD3dDevice);
+
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   s   ->  CubismShader_D3D9のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismShader_D3D9& operator=(const CubismShader_D3D9& s) = delete;
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   s   ->  CubismShader_D3D9のインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismShader_D3D9& operator=(CubismShader_D3D9&& s) noexcept;
 
 private:
     /**

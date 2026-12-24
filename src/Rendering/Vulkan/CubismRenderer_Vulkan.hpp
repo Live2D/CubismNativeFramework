@@ -279,6 +279,20 @@ public:
     CubismPipeline_Vulkan();
 
     /**
+     * @brief   コピーコンストラクタ (コピー禁止)
+     *
+     * @param[in]   p   ->  CubismPipeline_Vulkanのインスタンス
+     */
+    CubismPipeline_Vulkan(const CubismPipeline_Vulkan& p) = delete;
+
+    /**
+     * @brief   ムーブコンストラクタ
+     *
+     * @param[in]   p   ->  CubismPipeline_Vulkanのインスタンス
+     */
+    CubismPipeline_Vulkan(CubismPipeline_Vulkan&& p) noexcept;
+
+    /**
      * @brief   デストラクタ
      */
     ~CubismPipeline_Vulkan();
@@ -304,7 +318,7 @@ public:
          *
          * @return     シェーダーの作成に成功: true 失敗: false
          */
-        csmBool CreateGraphicsPipeline(csmString vertFileName, csmString fragFileName,
+        csmBool CreateGraphicsPipeline(const csmString& vertFileName, const csmString& fragFileName,
                                     VkDescriptorSetLayout descriptorSetLayout,
                                     csmUint32 shaderName,
                                     csmInt32 colorBlendMode = ColorBlendMode_None, csmInt32 alphaBlendMode = AlphaBlendMode_None);
@@ -378,6 +392,24 @@ public:
      * @brief   リソースを開放する
      */
     void ReleaseShaderProgram();
+
+    /**
+     * @brief   コピー代入演算子 (コピー禁止)
+     *
+     * @param[in]   p   ->  CubismPipeline_Vulkanのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismPipeline_Vulkan& operator=(const CubismPipeline_Vulkan& p) = delete;
+
+    /**
+     * @brief   ムーブ代入演算子
+     *
+     * @param[in]   p   ->  CubismPipeline_Vulkanのインスタンス
+     *
+     * @return 代入後のインスタンスの参照
+     */
+    CubismPipeline_Vulkan& operator=(CubismPipeline_Vulkan&& p) noexcept;
 
 private:
     csmVector<PipelineResource*> _pipelineResource;

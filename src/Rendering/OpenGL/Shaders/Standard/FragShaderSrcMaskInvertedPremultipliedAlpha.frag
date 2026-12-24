@@ -24,6 +24,8 @@ void main()
     vec4 col_formask = texColor * u_baseColor;
     vec4 clipMask = (1.0 - texture2D(s_texture1, v_clipPos.xy / v_clipPos.w)) * u_channelFlag;
     float maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    vec2 maskUv = v_clipPos.xy / v_clipPos.w;
+    maskVal *= step(0.0, maskUv.x) * step(0.0, maskUv.y) * step(maskUv.x, 1.0) * step(maskUv.y, 1.0);
     col_formask = col_formask * (1.0 - maskVal);
     gl_FragColor = col_formask;
 }

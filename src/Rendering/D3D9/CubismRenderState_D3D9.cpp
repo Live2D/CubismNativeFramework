@@ -136,7 +136,7 @@ void CubismRenderState_D3D9::SetBlend(LPDIRECT3DDEVICE9 device, bool enable, boo
 
 void CubismRenderState_D3D9::SetViewport(LPDIRECT3DDEVICE9 device, DWORD left, DWORD top, DWORD width, DWORD height, float zMin, float zMax, csmBool force)
 {
-    if (!_stored._valid[State_Blend] || force ||
+    if (!_stored._valid[State_Viewport] || force ||
         _stored.ViewportX != left || _stored.ViewportY != top || _stored.ViewportWidth != width || _stored.ViewportHeight != height ||
         _stored.ViewportMinZ != zMin || _stored.ViewportMaxZ != zMax)
     {
@@ -163,7 +163,7 @@ void CubismRenderState_D3D9::SetViewport(LPDIRECT3DDEVICE9 device, DWORD left, D
 
 void CubismRenderState_D3D9::SetColorMask(LPDIRECT3DDEVICE9 device, DWORD mask, csmBool force)
 {
-    if (!_stored._valid[State_Blend] || force ||
+    if (!_stored._valid[State_ColorMask] || force ||
         _stored.ColorMaskMask != mask)
     {
         device->SetRenderState(D3DRS_COLORWRITEENABLE, mask);
